@@ -81,8 +81,22 @@ def _write(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
-def build_raw(root: Path) -> None:
-    """Cria o bruto sob ``root``."""
+ANOS_PIB = range(1950, 2024)
+ANOS_ADH = (1991, 2000, 2010)
+# Cada ano de uma série é um grupo (Parquet) no lake e cada grupo custa dezenas de
+# milissegundos de conversão (uma conexão DuckDB). Os testes de lake que não
+# dependem da série longa nem dos três censos usam estes recortes.
+ANOS_PIB_CURTO = range(1950, 1953)
+ANOS_ADH_CURTO = (2000, 2010)
+
+
+def build_raw(
+    root: Path, anos_pib: range = ANOS_PIB, anos_adh: tuple[int, ...] = ANOS_ADH
+) -> None:
+    """Cria o bruto sob ``root``.
+
+    ``anos_pib`` são os anos da série anual PIB; ``anos_adh``, os da regional ADH_IDHM.
+    """
     _write(root / "dimensoes" / "metadados@20261101.json", META)
     _write(
         root / "macro" / "PRECOS_IPCAG@20261105.json",
@@ -111,11 +125,7 @@ def build_raw(root: Path) -> None:
     _write(root / "macro" / "PRECOS_ANO@20261105.json", {"value": inteiros})
     _write(
         root / "macro" / "PIB_ANUAL@20261105.json",
-        {
-            "value": [
-                _row("PIB_ANUAL", f"{a}-01-01", a / 1000) for a in range(1950, 2024)
-            ]
-        },
+        {"value": [_row("PIB_ANUAL", f"{a}-01-01", a / 1000) for a in anos_pib]},
     )
     _write(root / "series" / "CAMBIO_D@20261105.json", {"value": _diaria("CAMBIO_D")})
     # sem periodicidade nos metadados: quarentena
@@ -128,7 +138,7 @@ def build_raw(root: Path) -> None:
     _write(root / "series" / "_seratualizacao.json", {"PIB_ANUAL": "2026-11-01"})
     # regional: vários níveis e anos num arquivo só
     regional = []
-    for a in (1991, 2000, 2010):
+    for a in anos_adh:
         for nivel, terr in (
             ("Municípios", "3550308"),
             ("Municípios", "4118402"),

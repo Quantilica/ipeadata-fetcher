@@ -184,3 +184,21 @@ def test_metadados_vazios_levantam_e_nao_vao_para_o_cache(monkeypatch) -> None:
     with pytest.raises(CorruptPayloadError):
         list_datasets("all")
     assert catalog._ALL_SERIES_CACHE is None
+
+
+def test_metadados_baixados_uma_vez_e_guardados_no_cache(monkeypatch) -> None:
+    chamadas: list[int] = []
+    series = [{"SERCODIGO": "A", "SERNOME": "A", "BASNOME": "Macroeconômico"}]
+
+    class _Cliente:
+        def get_metadados(self):
+            chamadas.append(1)
+            return series
+
+    monkeypatch.setattr(catalog, "_fetch_all_series", _REAL_FETCH_ALL_SERIES)
+    monkeypatch.setattr(catalog, "_ALL_SERIES_CACHE", None)
+    monkeypatch.setattr(catalog, "IpeadataClient", _Cliente)
+
+    assert [e["id"] for e in list_datasets("all")] == ["A"]
+    assert [e["id"] for e in list_datasets("all")] == ["A"]
+    assert len(chamadas) == 1  # o segundo uso vem do cache

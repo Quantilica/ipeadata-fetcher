@@ -6,6 +6,7 @@ import builtins
 import hashlib
 import io
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,15 @@ from quantilica.analytics.lake import (  # noqa: E402
 import ipeadata_fetcher.lake as lake_mod  # noqa: E402
 from ipeadata_fetcher.lake import converter  # noqa: E402
 
-from .lake_fixtures import META, _mensal, _row, _write, build_raw  # noqa: E402
+from .lake_fixtures import (  # noqa: E402
+    ANOS_ADH_CURTO,
+    ANOS_PIB_CURTO,
+    META,
+    _mensal,
+    _row,
+    _write,
+    build_raw,
+)
 
 N_SERIES = 9  # séries com valores nas fixtures
 VAZIA = "VAZIA@20261105.json"
@@ -48,11 +57,33 @@ def _sidecars(raw: Path) -> None:
             _sidecar(f)
 
 
+@pytest.fixture(scope="module")
+def molde(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Bruto sintético (com sidecars) e o lake já convertido, feitos uma vez.
+
+    Cada ano da série longa é um grupo a converter, então o recorte é curto.
+    """
+    base = tmp_path_factory.mktemp("molde")
+    build_raw(base / "raw", ANOS_PIB_CURTO, ANOS_ADH_CURTO)
+    _sidecars(base / "raw")
+    assert not converter.convert(base / "raw", base / "lake").errors
+    return base
+
+
+def _copia(origem: Path, destino: Path) -> Path:
+    shutil.copytree(origem, destino)  # copy2: preserva mtime, que o lake compara
+    return destino
+
+
 @pytest.fixture
-def raw(tmp_path: Path) -> Path:
-    build_raw(tmp_path / "raw")
-    _sidecars(tmp_path / "raw")
-    return tmp_path / "raw"
+def raw(molde: Path, tmp_path: Path) -> Path:
+    return _copia(molde / "raw", tmp_path / "raw")
+
+
+@pytest.fixture
+def lake(molde: Path, tmp_path: Path) -> Path:
+    """Lake já convertido a partir de ``raw`` (primeira rodada sem erros)."""
+    return _copia(molde / "lake", tmp_path / "lake")
 
 
 @pytest.fixture
@@ -90,9 +121,8 @@ def test_segunda_rodada_de_um_dataset_nao_le_series_nem_metadados(
     leituras: list[str],
     sem_hash_por_leitura: None,
     dataset: str,
+    lake: Path,
 ) -> None:
-    lake = tmp_path / "lake"
-    assert not converter.convert(raw, lake).errors  # todos os datasets
 
     leituras.clear()
     res = converter.convert(raw, lake, datasets=[dataset])
@@ -105,10 +135,8 @@ def test_segunda_rodada_de_um_dataset_nao_le_series_nem_metadados(
 
 
 def test_segunda_rodada_conta_igual_ao_caminho_completo(
-    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     for alvo in (["valores"], ["valores_regional"], None):
         rapido = _resultado(converter.convert(raw, lake, datasets=alvo))
         with monkeypatch.context() as m:
@@ -136,10 +164,8 @@ def test_dimensoes_em_dia_nao_sao_lidas(
 
 
 def test_serie_revisada_so_ela_e_relida_e_convertida(
-    raw: Path, tmp_path: Path, leituras: list[str]
+    raw: Path, tmp_path: Path, leituras: list[str], lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     novo = raw / "series" / "PRECOS_INPC@20261110.json"
     _write(novo, {"value": _mensal("PRECOS_INPC", range(2020, 2022), 70.0)})
     _sidecar(novo)
@@ -152,9 +178,7 @@ def test_serie_revisada_so_ela_e_relida_e_convertida(
     assert check_dataset(lake / "ipeadata" / "valores") == []
 
 
-def test_serie_nova_converte(raw: Path, tmp_path: Path) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
+def test_serie_nova_converte(raw: Path, tmp_path: Path, lake: Path) -> None:
     nova = raw / "macro" / "NOVA_X@20261110.json"
     _write(
         nova,
@@ -177,19 +201,15 @@ def test_serie_nova_converte(raw: Path, tmp_path: Path) -> None:
     assert not res.errors and res.converted == 1
 
 
-def test_force_reconverte_tudo(raw: Path, tmp_path: Path) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
+def test_force_reconverte_tudo(raw: Path, tmp_path: Path, lake: Path) -> None:
     res = converter.convert(raw, lake, datasets=["valores"], force=True)
     assert not res.errors
     assert res.converted == 6 and res.skipped == 1  # as 6 séries de `valores`
 
 
 def test_metadados_novos_mudam_a_periodicidade_sem_o_dataset_series(
-    raw: Path, tmp_path: Path
+    raw: Path, tmp_path: Path, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     novo = {
         "value": [
             {**item, "PERNOME": "Mensal"} if item["SERCODIGO"] == "PIB_ANUAL" else item
@@ -275,10 +295,8 @@ def sem_abrir_bruto(monkeypatch: pytest.MonkeyPatch, raw: Path):  # noqa: ANN201
 
 
 def test_segunda_rodada_nao_abre_json_nem_le_para_somar(
-    raw: Path, tmp_path: Path, sem_abrir_bruto, sem_hash_por_leitura: None
+    raw: Path, tmp_path: Path, sem_abrir_bruto, sem_hash_por_leitura: None, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    assert not converter.convert(raw, lake).errors
     sem_abrir_bruto()
     for alvo in (["valores"], ["valores_regional"], ["series"], None):
         res = converter.convert(raw, lake, datasets=alvo)
@@ -297,10 +315,12 @@ def _membros_do_grupo(arquivo: Path) -> set[str]:
 
 
 def test_conversao_interrompida_num_grupo_e_completada_na_rodada_seguinte(
-    raw: Path, tmp_path: Path, leituras: list[str], monkeypatch: pytest.MonkeyPatch
+    raw: Path,
+    tmp_path: Path,
+    leituras: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    lake: Path,
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     _revisar_inpc(raw)
     grupo = (
         lake
@@ -342,11 +362,9 @@ def test_conversao_interrompida_num_grupo_e_completada_na_rodada_seguinte(
 
 
 def test_falha_em_outro_grupo_nao_esconde_o_grupo_que_falhou_entre_rodadas(
-    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lake: Path
 ) -> None:
     """A rodada seguinte à que falhou conta a série como convertida, não pulada."""
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     _revisar_inpc(raw)
     original = LakeWriter.write_group
 
@@ -405,17 +423,14 @@ def test_lake_gravado_sem_declaracao_reconverte_uma_vez_e_depois_pula(
     assert check_dataset(lake / "ipeadata" / "valores") == []
 
 
-def test_serie_que_sai_da_pasta_regional_muda_de_dataset(
-    raw: Path, tmp_path: Path
-) -> None:
-    lake = tmp_path / "lake"
+def test_serie_que_sai_da_pasta_regional_muda_de_dataset(raw: Path, lake: Path) -> None:
     codigo = "REG_X"
     linhas = [_row(codigo, f"{a}-01-01", float(a)) for a in (2000, 2001)]
     regional = raw / "regional" / f"{codigo}@20261105.json"
     _write(regional, {"value": linhas})
     _sidecar(regional)
     assert not converter.convert(raw, lake).errors
-    assert list((lake / "ipeadata" / "valores_regional").rglob("*.parquet"))
+    assert codigo in _membros_de_dataset(lake / "ipeadata" / "valores_regional")
 
     # os mesmos bytes, o mesmo nome, noutra pasta: o sha256 não muda, o destino sim
     macro = raw / "macro" / regional.name
@@ -433,16 +448,15 @@ def test_serie_que_sai_da_pasta_regional_muda_de_dataset(
 
 
 def test_serie_que_sai_da_pasta_regional_para_social_muda_de_dataset(
-    raw: Path, tmp_path: Path
+    raw: Path, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
     codigo = "REG_X"
     linhas = [_row(codigo, f"{a}-01-01", float(a)) for a in (2000, 2001)]
     regional = raw / "regional" / f"{codigo}@20261105.json"
     _write(regional, {"value": linhas})
     _sidecar(regional)
     assert not converter.convert(raw, lake).errors
-    assert list((lake / "ipeadata" / "valores_regional").rglob("*.parquet"))
+    assert codigo in _membros_de_dataset(lake / "ipeadata" / "valores_regional")
 
     # os mesmos bytes (sem NIVNOME) noutra pasta: o sha256 não muda, o destino sim
     social = raw / "social" / regional.name
@@ -467,10 +481,8 @@ def _membros_de_dataset(diretorio: Path) -> set[str]:
 
 
 def test_hash_que_falha_com_oserror_cai_no_caminho_completo(
-    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
 
     def falha(original):  # noqa: ANN001, ANN202
         def sha(path):  # noqa: ANN001, ANN202

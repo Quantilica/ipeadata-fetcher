@@ -30,6 +30,10 @@ import ipeadata_fetcher.lake as lake_mod  # noqa: E402
 from ipeadata_fetcher.lake import converter  # noqa: E402
 
 from .lake_fixtures import (  # noqa: E402
+    ANOS_ADH,
+    ANOS_ADH_CURTO,
+    ANOS_PIB,
+    ANOS_PIB_CURTO,
     GOLDEN,
     META,
     _mensal,
@@ -116,10 +120,73 @@ def _linhas(lake: Path, nome: str = "valores") -> pl.DataFrame:
     return scan_dataset(_dataset(lake, nome)).collect()
 
 
+def _molde(
+    base: Path,
+    anos_pib: range,
+    anos_adh: tuple[int, ...],
+    *,
+    novo: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Path:
+    """Bruto sintético e o lake de partida, convertidos uma vez e copiados por teste."""
+    build_raw(base / "raw", anos_pib, anos_adh)
+    if novo:
+        assert not converter.convert(base / "raw", base / "lake").errors
+    _legacy_convert(base / "raw", base / "lake_legado", monkeypatch)
+    return base
+
+
+@pytest.fixture(scope="module")
+def molde(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Recorte curto da série longa: cada ano dela é um grupo a converter."""
+    with pytest.MonkeyPatch.context() as mp:
+        return _molde(
+            tmp_path_factory.mktemp("molde"),
+            ANOS_PIB_CURTO,
+            ANOS_ADH_CURTO,
+            novo=True,
+            monkeypatch=mp,
+        )
+
+
+@pytest.fixture(scope="module")
+def molde_completo(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Bruto do golden (série longa inteira); só o layout antigo, que é barato."""
+    with pytest.MonkeyPatch.context() as mp:
+        return _molde(
+            tmp_path_factory.mktemp("molde-completo"),
+            ANOS_PIB,
+            ANOS_ADH,
+            novo=False,
+            monkeypatch=mp,
+        )
+
+
+def _copia(origem: Path, destino: Path) -> Path:
+    shutil.copytree(origem, destino)  # copy2: preserva mtime, que o lake compara
+    return destino
+
+
 @pytest.fixture
-def raw(tmp_path: Path) -> Path:
-    build_raw(tmp_path / "raw")
-    return tmp_path / "raw"
+def raw(molde: Path, tmp_path: Path) -> Path:
+    return _copia(molde / "raw", tmp_path / "raw")
+
+
+@pytest.fixture
+def lake(molde: Path, tmp_path: Path) -> Path:
+    """Lake já convertido a partir de ``raw`` (primeira rodada sem erros)."""
+    return _copia(molde / "lake", tmp_path / "lake")
+
+
+@pytest.fixture
+def lake_legado(molde: Path, tmp_path: Path) -> Path:
+    """Lake no layout antigo (um Parquet por série), do mesmo ``raw``."""
+    return _copia(molde / "lake_legado", tmp_path / "lake")
+
+
+@pytest.fixture
+def lake_legado_completo(molde_completo: Path, tmp_path: Path) -> Path:
+    return _copia(molde_completo / "lake_legado", tmp_path / "lake")
 
 
 @pytest.fixture
@@ -138,11 +205,10 @@ def leituras(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def test_simulacao_do_conversor_antigo_bate_com_o_golden(
-    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    lake_legado_completo: Path,
 ) -> None:
     """O auxiliar que recria o layout antigo é fiel: reproduz o golden commitado."""
-    lake = tmp_path / "lake"
-    _legacy_convert(raw, lake, monkeypatch)
+    lake = lake_legado_completo
 
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))["lake"]
     obtido = json.loads(json.dumps(snapshot(lake), ensure_ascii=False))
@@ -215,10 +281,8 @@ def test_segunda_execucao_nao_reescreve_arquivo_nem_gera_fatia(
 
 
 def test_serie_revisada_reescreve_so_os_anos_dela(
-    raw: Path, tmp_path: Path, leituras: list[str]
+    raw: Path, tmp_path: Path, leituras: list[str], lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     leituras.clear()
     antes = _estado(lake)
 
@@ -236,9 +300,9 @@ def test_serie_revisada_reescreve_so_os_anos_dela(
     assert df.height == 24 and df["valor"].min() > 70
 
 
-def test_serie_que_perde_um_ano_sai_do_grupo_dele(raw: Path, tmp_path: Path) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
+def test_serie_que_perde_um_ano_sai_do_grupo_dele(
+    raw: Path, tmp_path: Path, lake: Path
+) -> None:
     g2020 = _dataset(lake) / "base=macro/periodicidade=mensal/ano=2020"
     g2019 = _dataset(lake) / "base=macro/periodicidade=mensal/ano=2019"
     assert (g2019 / "valores_macro_mensal.parquet").exists()
@@ -268,9 +332,9 @@ def test_serie_que_perde_um_ano_sai_do_grupo_dele(raw: Path, tmp_path: Path) -> 
     assert check_dataset(_dataset(lake)) == []
 
 
-def test_serie_que_sai_do_bruto_sai_dos_grupos(raw: Path, tmp_path: Path) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
+def test_serie_que_sai_do_bruto_sai_dos_grupos(
+    raw: Path, tmp_path: Path, lake: Path
+) -> None:
     for f in raw.glob("*/PRECOS_INPC@*.json"):
         f.unlink()
 
@@ -286,10 +350,8 @@ def test_serie_que_sai_do_bruto_sai_dos_grupos(raw: Path, tmp_path: Path) -> Non
 
 
 def test_serie_que_muda_de_periodicidade_muda_de_pasta_sem_duplicar(
-    raw: Path, tmp_path: Path
+    raw: Path, tmp_path: Path, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     antes = _linhas(lake).filter(pl.col("_origem") == "PRECOS_ANO").height
     meta = json.loads(json.dumps(META))
     for item in meta["value"]:
@@ -309,10 +371,9 @@ def test_serie_que_muda_de_periodicidade_muda_de_pasta_sem_duplicar(
 
 
 def test_migracao_do_layout_antigo_sem_duplicar_linhas(
-    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    raw: Path, lake_legado: Path, molde: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    _legacy_convert(raw, lake, monkeypatch)
+    lake = lake_legado
     antigos = _parquets(lake) + _parquets(lake, "valores_regional")
     assert len(antigos) == 12
     linhas = {
@@ -334,25 +395,17 @@ def test_migracao_do_layout_antigo_sem_duplicar_linhas(
     antes = _estado(lake)
     assert converter.convert(raw, lake).converted == DIM
     assert _estado(lake) == antes
-    # E o conteúdo é o do golden (migrado == convertido do zero).
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))["lake"]
+    # E o conteúdo é o do lake convertido do zero a partir do mesmo bruto (que a prova
+    # de equivalência amarra ao golden).
+    do_zero = json.loads(json.dumps(snapshot(molde / "lake"), ensure_ascii=False))
     obtido = json.loads(json.dumps(snapshot(lake), ensure_ascii=False))
-    for dataset, particoes in golden.items():
-        for particao, dados in particoes.items():
-            a = {k: v for k, v in dados.items() if k != "tipos_de_valvalor_no_arquivo"}
-            b = {
-                k: v
-                for k, v in obtido[dataset][particao].items()
-                if k != "tipos_de_valvalor_no_arquivo"
-            }
-            assert a == b, (dataset, particao)
+    assert obtido == do_zero
 
 
 def test_migracao_nao_apaga_o_que_o_grupo_nao_cobre(
-    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lake_legado: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    _legacy_convert(raw, lake, monkeypatch)
+    lake = lake_legado
     pasta = _dataset(lake) / "base=macro/periodicidade=mensal"
     # Parquet de uma série que não está mais no bruto: o grupo não tem as linhas dela.
     orfao = pasta / "SERIE_ANTIGA.parquet"
@@ -375,9 +428,9 @@ def test_migracao_nao_apaga_o_que_o_grupo_nao_cobre(
     assert not (pasta / "PRECOS_IPCAG.parquet").exists()
 
 
-def test_json_ilegivel_e_erro_e_nao_descarta_nada(raw: Path, tmp_path: Path) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
+def test_json_ilegivel_e_erro_e_nao_descarta_nada(
+    raw: Path, tmp_path: Path, lake: Path
+) -> None:
     antes = {
         p: pq.ParquetFile(p).metadata.num_rows
         for n in ("valores", "valores_regional")
@@ -397,10 +450,8 @@ def test_json_ilegivel_e_erro_e_nao_descarta_nada(raw: Path, tmp_path: Path) -> 
 
 
 def test_linha_sem_data_e_erro_da_serie_e_nao_cria_quarentena_de_ano(
-    raw: Path, tmp_path: Path
+    raw: Path, tmp_path: Path, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    assert not converter.convert(raw, lake).errors
     antes = _linhas(lake).height
     linhas = [
         _row("PIB_ANUAL", "2020-01-01", 1.0),
@@ -416,7 +467,9 @@ def test_linha_sem_data_e_erro_da_serie_e_nao_cria_quarentena_de_ano(
     assert not list(_dataset(lake).rglob("ano=__HIVE_DEFAULT_PARTITION__"))
     # A série não foi tocada: o lake continua com as linhas da versão anterior.
     assert _linhas(lake).height == antes
-    assert len(_linhas(lake).filter(pl.col("_origem") == "PIB_ANUAL")) == 74
+    assert len(_linhas(lake).filter(pl.col("_origem") == "PIB_ANUAL")) == len(
+        ANOS_PIB_CURTO
+    )
     from quantilica.core.lake_profile import profile_from_lake
 
     perfil = profile_from_lake(lake, "ipeadata", "valores").perfil
@@ -424,23 +477,21 @@ def test_linha_sem_data_e_erro_da_serie_e_nao_cria_quarentena_de_ano(
     assert perfil["periodos"][0] == "1950"
 
 
-def test_serie_nova_sem_data_valida_tambem_e_erro(raw: Path, tmp_path: Path) -> None:
+def test_serie_nova_sem_data_valida_tambem_e_erro(raw: Path, lake: Path) -> None:
     _write(
         raw / "macro" / "NOVA_X@20261110.json",
         {"value": [{**_row("NOVA_X", "2020-01-01", 1.0), "VALDATA": None}]},
     )
-    res = converter.convert(raw, tmp_path / "lake")
+    res = converter.convert(raw, lake)  # NOVA_X nunca esteve no lake
     assert len(res.errors) == 1 and "NOVA_X" in res.errors[0]
-    assert not list(_dataset(tmp_path / "lake").rglob("ano=__HIVE_DEFAULT_PARTITION__"))
+    assert not list(_dataset(lake).rglob("ano=__HIVE_DEFAULT_PARTITION__"))
 
 
 def test_json_quebrado_de_outra_serie_nao_trava_o_prune_dos_demais(
-    raw: Path, tmp_path: Path
+    raw: Path, tmp_path: Path, lake: Path
 ) -> None:
     """PRECOS_ANO passa de mensal a anual com o JSON de CAMBIO_D quebrado: a primeira
     sai dos grupos mensais (sem linhas duplicadas) e CAMBIO_D não perde nada."""
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     antes = _linhas(lake)
     meta = json.loads(json.dumps(META))
     for item in meta["value"]:
@@ -463,10 +514,8 @@ def test_json_quebrado_de_outra_serie_nao_trava_o_prune_dos_demais(
 
 
 def test_prune_so_e_desligado_nos_grupos_da_serie_que_falhou(
-    raw: Path, tmp_path: Path
+    raw: Path, tmp_path: Path, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     # Sai do bruto uma série qualquer (PRECOS_INPC) e quebra outra (PIB_ANUAL, que só
     # está em grupos anuais): o grupo mensal de 2020 descarta a INPC, o anual não.
     for f in raw.glob("*/PRECOS_INPC@*.json"):
@@ -478,14 +527,12 @@ def test_prune_so_e_desligado_nos_grupos_da_serie_que_falhou(
     assert len(res.errors) == 1 and "PIB_ANUAL" in res.errors[0]
     df = _linhas(lake)
     assert "PRECOS_INPC" not in set(df["_origem"].to_list())
-    assert len(df.filter(pl.col("_origem") == "PIB_ANUAL")) == 74
+    assert len(df.filter(pl.col("_origem") == "PIB_ANUAL")) == len(ANOS_PIB_CURTO)
 
 
 def test_versao_vazia_de_serie_que_esta_no_lake_e_erro_e_nao_apaga(
-    raw: Path, tmp_path: Path
+    raw: Path, tmp_path: Path, lake: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
     antes = _linhas(lake).height
     _write(raw / "macro" / "PIB_ANUAL@20261110.json", {"value": []})
     # e outra sem VALDATA/VALVALOR
@@ -505,10 +552,9 @@ def test_versao_vazia_de_serie_que_esta_no_lake_e_erro_e_nao_apaga(
 
 
 def test_versao_vazia_de_serie_so_com_parquet_antigo_nao_remove_o_antigo(
-    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lake_legado: Path
 ) -> None:
-    lake = tmp_path / "lake"
-    _legacy_convert(raw, lake, monkeypatch)
+    lake = lake_legado
     _write(raw / "macro" / "PRECOS_IPCAG@20261110.json", {"value": []})
 
     res = converter.convert(raw, lake)
@@ -520,9 +566,10 @@ def test_versao_vazia_de_serie_so_com_parquet_antigo_nao_remove_o_antigo(
     assert not (antigo.parent / "PRECOS_INPC.parquet").exists()
 
 
-def test_serie_vazia_que_nunca_esteve_no_lake_so_e_pulada(
-    raw: Path, tmp_path: Path
-) -> None:
+def test_serie_vazia_que_nunca_esteve_no_lake_so_e_pulada(tmp_path: Path) -> None:
+    raw = tmp_path / "raw"  # só os metadados e a série vazia
+    _write(raw / "dimensoes" / "metadados@20261101.json", META)
+    _write(raw / "macro" / "VAZIA@20261105.json", {"value": []})
     res = converter.convert(raw, tmp_path / "lake")  # VAZIA nunca teve linhas
     assert not res.errors and res.skipped == 1
 
@@ -545,13 +592,20 @@ def _bruto_com(tmp_path: Path, n: int) -> Path:
     return raw
 
 
+@pytest.fixture(scope="module")
+def molde_60_series(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    base = tmp_path_factory.mktemp("molde-60")
+    raw = _bruto_com(base, 60)
+    assert not converter.convert(raw, base / "lake").errors
+    return base
+
+
 def test_visao_parcial_do_bruto_acima_do_limite_nao_apaga_nada(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, molde_60_series: Path
 ) -> None:
     monkeypatch.delenv("IPEADATA_FETCHER_ALLOW_PRUNE", raising=False)
-    raw = _bruto_com(tmp_path, 60)
-    lake = tmp_path / "lake"
-    assert not converter.convert(raw, lake).errors
+    raw = _copia(molde_60_series / "raw", tmp_path / "raw")
+    lake = _copia(molde_60_series / "lake", tmp_path / "lake")
     antes = _linhas(lake).height
     for i in range(26):  # 26 > max(25, 2% de 60)
         (raw / f"macro/MUITAS_{i:03d}@20261105.json").unlink()
@@ -572,12 +626,11 @@ def test_visao_parcial_do_bruto_acima_do_limite_nao_apaga_nada(
 
 
 def test_visao_parcial_no_limite_ainda_aplica_o_prune(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, molde_60_series: Path
 ) -> None:
     monkeypatch.delenv("IPEADATA_FETCHER_ALLOW_PRUNE", raising=False)
-    raw = _bruto_com(tmp_path, 60)
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
+    raw = _copia(molde_60_series / "raw", tmp_path / "raw")
+    lake = _copia(molde_60_series / "lake", tmp_path / "lake")
     for i in range(25):  # exatamente o limite: ainda vale
         (raw / f"macro/MUITAS_{i:03d}@20261105.json").unlink()
 
@@ -684,9 +737,9 @@ def test_conversao_nao_deixa_temporarios(
     assert not list(lake.rglob(".tmp"))
 
 
-def test_force_reescreve_tudo_sem_duplicar(raw: Path, tmp_path: Path) -> None:
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
+def test_force_reescreve_tudo_sem_duplicar(
+    raw: Path, tmp_path: Path, lake: Path
+) -> None:
     linhas = _linhas(lake).height
     n = len(_parquets(lake))
 
