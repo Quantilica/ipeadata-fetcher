@@ -44,7 +44,7 @@ quantilica ipeadata check
 quantilica ipeadata sync -o /data/ipeadata
 
 # Converter acervo bruto para o Universal Hive Parquet Lake
-quantilica ipeadata convert /data/ipeadata /data/lake
+quantilica ipeadata convert -i /data/ipeadata --lake /data/lake
 ```
 
 ## Documentação dos dados
