@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from pathlib import Path
 
@@ -205,7 +206,13 @@ def test_valores_nulos_no_inicio_nao_quebram_a_serie(
     """Séries antigas começam com centenas de valores nulos antes do primeiro número."""
     raw = tmp_path / "raw"
     _write(raw / "dimensoes" / "metadados@20261101.json", META)
-    linhas = [_row("PIB_ANUAL", f"{1800 + i}-01-01", None) for i in range(150)]
+    # 150 nulos (mais que as 100 linhas que o Polars olha por padrão para deduzir o
+    # tipo), todos em 1800: cada ano distinto seria um grupo a converter.
+    primeiro = dt.date(1800, 1, 1)
+    linhas = [
+        _row("PIB_ANUAL", (primeiro + dt.timedelta(days=i)).isoformat(), None)
+        for i in range(150)
+    ]
     linhas.append(_row("PIB_ANUAL", "2050-01-01", 18.4837))
     _write(raw / "macro" / "PIB_ANUAL@20261101.json", {"value": linhas})
     res = converter.convert(raw, tmp_path / "lake")

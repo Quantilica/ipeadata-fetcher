@@ -11,7 +11,6 @@ ser idêntico. A única diferença admitida é de tipo: ``valvalor`` inteiro vir
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -35,10 +34,18 @@ def _viaje_json(obj: dict) -> dict:
     return json.loads(json.dumps(obj, ensure_ascii=False))
 
 
-def test_conteudo_do_lake_igual_ao_do_conversor_anterior(tmp_path: Path) -> None:
-    build_raw(tmp_path / "raw")
-    res = converter.convert(tmp_path / "raw", tmp_path / "lake")
+@pytest.fixture(scope="module")
+def conversao_completa(tmp_path_factory: pytest.TempPathFactory):  # noqa: ANN201
+    """O bruto do golden (série longa inteira) convertido uma vez; os testes só leem."""
+    base = tmp_path_factory.mktemp("equivalencia")
+    build_raw(base / "raw")
+    res = converter.convert(base / "raw", base / "lake")
     assert not res.errors
+    return res, base / "lake"
+
+
+def test_conteudo_do_lake_igual_ao_do_conversor_anterior(conversao_completa) -> None:  # noqa: ANN001
+    res, lake_dir = conversao_completa
     golden = _golden()
     # ``converted`` agora conta séries (o conversor anterior contava um arquivo por
     # série e nível: a ADH_IDHM, com 4 níveis, valia 4).
@@ -47,7 +54,7 @@ def test_conteudo_do_lake_igual_ao_do_conversor_anterior(tmp_path: Path) -> None
         golden["puladas"],
     )
 
-    atual = _viaje_json(snapshot(tmp_path / "lake"))
+    atual = _viaje_json(snapshot(lake_dir))
 
     assert sorted(atual) == sorted(golden["lake"])
     for dataset, particoes in golden["lake"].items():
@@ -63,11 +70,10 @@ def test_conteudo_do_lake_igual_ao_do_conversor_anterior(tmp_path: Path) -> None
             assert obtido == esperado, (dataset, particao)
 
 
-def test_um_parquet_por_particao_logica_e_ano(tmp_path: Path) -> None:
-    build_raw(tmp_path / "raw")
-    converter.convert(tmp_path / "raw", tmp_path / "lake")
+def test_um_parquet_por_particao_logica_e_ano(conversao_completa) -> None:  # noqa: ANN001
+    _, lake_dir = conversao_completa
 
-    depois = contagem_de_arquivos(tmp_path / "lake")
+    depois = contagem_de_arquivos(lake_dir)
     antes = _golden()["contagem_de_arquivos"]
     anos = {
         d: {p: len(x["anos"]) for p, x in v.items()}
@@ -82,7 +88,7 @@ def test_um_parquet_por_particao_logica_e_ano(tmp_path: Path) -> None:
     total_antes = sum(sum(p.values()) for p in antes.values())
     total_depois = sum(sum(p.values()) for p in depois.values())
     assert (total_antes, total_depois) == (12, 83 + 17)
-    lake = tmp_path / "lake" / "ipeadata"
+    lake = lake_dir / "ipeadata"
     assert (
         lake
         / "valores/base=macro/periodicidade=mensal/ano=2020"
@@ -91,13 +97,11 @@ def test_um_parquet_por_particao_logica_e_ano(tmp_path: Path) -> None:
     assert not list(lake.glob("valores*/*/*/*.parquet"))  # nada no layout antigo
 
 
-def test_lake_profile_devolve_periodo_anual_dos_valores(tmp_path: Path) -> None:
+def test_lake_profile_devolve_periodo_anual_dos_valores(conversao_completa) -> None:  # noqa: ANN001
     pytest.importorskip("pyarrow")
     from quantilica.core.lake_profile import profile_from_lake
 
-    build_raw(tmp_path / "raw")
-    converter.convert(tmp_path / "raw", tmp_path / "lake")
-    lake = tmp_path / "lake"
+    _, lake = conversao_completa
 
     perfil = profile_from_lake(lake, "ipeadata", "valores_regional").perfil
     assert perfil["granularidade"] == "anual"
