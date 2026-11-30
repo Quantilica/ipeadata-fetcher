@@ -465,14 +465,14 @@ def test_linha_sem_data_e_erro_da_serie_e_nao_cria_quarentena_de_ano(
     assert perfil["periodos"][0] == "1950"
 
 
-def test_serie_nova_sem_data_valida_tambem_e_erro(raw: Path, tmp_path: Path) -> None:
+def test_serie_nova_sem_data_valida_tambem_e_erro(raw: Path, lake: Path) -> None:
     _write(
         raw / "macro" / "NOVA_X@20261110.json",
         {"value": [{**_row("NOVA_X", "2020-01-01", 1.0), "VALDATA": None}]},
     )
-    res = converter.convert(raw, tmp_path / "lake")
+    res = converter.convert(raw, lake)  # NOVA_X nunca esteve no lake
     assert len(res.errors) == 1 and "NOVA_X" in res.errors[0]
-    assert not list(_dataset(tmp_path / "lake").rglob("ano=__HIVE_DEFAULT_PARTITION__"))
+    assert not list(_dataset(lake).rglob("ano=__HIVE_DEFAULT_PARTITION__"))
 
 
 def test_json_quebrado_de_outra_serie_nao_trava_o_prune_dos_demais(
@@ -554,9 +554,10 @@ def test_versao_vazia_de_serie_so_com_parquet_antigo_nao_remove_o_antigo(
     assert not (antigo.parent / "PRECOS_INPC.parquet").exists()
 
 
-def test_serie_vazia_que_nunca_esteve_no_lake_so_e_pulada(
-    raw: Path, tmp_path: Path
-) -> None:
+def test_serie_vazia_que_nunca_esteve_no_lake_so_e_pulada(tmp_path: Path) -> None:
+    raw = tmp_path / "raw"  # só os metadados e a série vazia
+    _write(raw / "dimensoes" / "metadados@20261101.json", META)
+    _write(raw / "macro" / "VAZIA@20261105.json", {"value": []})
     res = converter.convert(raw, tmp_path / "lake")  # VAZIA nunca teve linhas
     assert not res.errors and res.skipped == 1
 
@@ -579,13 +580,20 @@ def _bruto_com(tmp_path: Path, n: int) -> Path:
     return raw
 
 
+@pytest.fixture(scope="module")
+def molde_60_series(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    base = tmp_path_factory.mktemp("molde-60")
+    raw = _bruto_com(base, 60)
+    assert not converter.convert(raw, base / "lake").errors
+    return base
+
+
 def test_visao_parcial_do_bruto_acima_do_limite_nao_apaga_nada(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, molde_60_series: Path
 ) -> None:
     monkeypatch.delenv("IPEADATA_FETCHER_ALLOW_PRUNE", raising=False)
-    raw = _bruto_com(tmp_path, 60)
-    lake = tmp_path / "lake"
-    assert not converter.convert(raw, lake).errors
+    raw = _copia(molde_60_series / "raw", tmp_path / "raw")
+    lake = _copia(molde_60_series / "lake", tmp_path / "lake")
     antes = _linhas(lake).height
     for i in range(26):  # 26 > max(25, 2% de 60)
         (raw / f"macro/MUITAS_{i:03d}@20261105.json").unlink()
@@ -606,12 +614,11 @@ def test_visao_parcial_do_bruto_acima_do_limite_nao_apaga_nada(
 
 
 def test_visao_parcial_no_limite_ainda_aplica_o_prune(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, molde_60_series: Path
 ) -> None:
     monkeypatch.delenv("IPEADATA_FETCHER_ALLOW_PRUNE", raising=False)
-    raw = _bruto_com(tmp_path, 60)
-    lake = tmp_path / "lake"
-    converter.convert(raw, lake)
+    raw = _copia(molde_60_series / "raw", tmp_path / "raw")
+    lake = _copia(molde_60_series / "lake", tmp_path / "lake")
     for i in range(25):  # exatamente o limite: ainda vale
         (raw / f"macro/MUITAS_{i:03d}@20261105.json").unlink()
 
