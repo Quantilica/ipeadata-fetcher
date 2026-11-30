@@ -81,8 +81,14 @@ def _write(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
-def build_raw(root: Path) -> None:
-    """Cria o bruto sob ``root``."""
+ANOS_PIB = range(1950, 2024)
+# Cada ano da série anual é um grupo (Parquet) no lake e cada grupo custa ~30 ms de
+# conversão. Os testes de lake que não dependem da série longa usam este recorte.
+ANOS_PIB_CURTO = range(1950, 1954)
+
+
+def build_raw(root: Path, anos_pib: range = ANOS_PIB) -> None:
+    """Cria o bruto sob ``root``; ``anos_pib`` são os anos da série anual PIB."""
     _write(root / "dimensoes" / "metadados@20261101.json", META)
     _write(
         root / "macro" / "PRECOS_IPCAG@20261105.json",
@@ -111,11 +117,7 @@ def build_raw(root: Path) -> None:
     _write(root / "macro" / "PRECOS_ANO@20261105.json", {"value": inteiros})
     _write(
         root / "macro" / "PIB_ANUAL@20261105.json",
-        {
-            "value": [
-                _row("PIB_ANUAL", f"{a}-01-01", a / 1000) for a in range(1950, 2024)
-            ]
-        },
+        {"value": [_row("PIB_ANUAL", f"{a}-01-01", a / 1000) for a in anos_pib]},
     )
     _write(root / "series" / "CAMBIO_D@20261105.json", {"value": _diaria("CAMBIO_D")})
     # sem periodicidade nos metadados: quarentena

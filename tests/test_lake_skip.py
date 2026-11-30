@@ -24,7 +24,14 @@ from quantilica.analytics.lake import (  # noqa: E402
 import ipeadata_fetcher.lake as lake_mod  # noqa: E402
 from ipeadata_fetcher.lake import converter  # noqa: E402
 
-from .lake_fixtures import META, _mensal, _row, _write, build_raw  # noqa: E402
+from .lake_fixtures import (  # noqa: E402
+    ANOS_PIB_CURTO,
+    META,
+    _mensal,
+    _row,
+    _write,
+    build_raw,
+)
 
 N_SERIES = 9  # séries com valores nas fixtures
 VAZIA = "VAZIA@20261105.json"
@@ -50,7 +57,7 @@ def _sidecars(raw: Path) -> None:
 
 @pytest.fixture
 def raw(tmp_path: Path) -> Path:
-    build_raw(tmp_path / "raw")
+    build_raw(tmp_path / "raw", ANOS_PIB_CURTO)
     _sidecars(tmp_path / "raw")
     return tmp_path / "raw"
 
