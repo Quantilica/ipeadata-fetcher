@@ -26,6 +26,7 @@ import ipeadata_fetcher.lake as lake_mod  # noqa: E402
 from ipeadata_fetcher.lake import converter  # noqa: E402
 
 from .lake_fixtures import (  # noqa: E402
+    ANOS_ADH_CURTO,
     ANOS_PIB_CURTO,
     META,
     _mensal,
@@ -63,7 +64,7 @@ def molde(tmp_path_factory: pytest.TempPathFactory) -> Path:
     Cada ano da série longa é um grupo a converter, então o recorte é curto.
     """
     base = tmp_path_factory.mktemp("molde")
-    build_raw(base / "raw", ANOS_PIB_CURTO)
+    build_raw(base / "raw", ANOS_PIB_CURTO, ANOS_ADH_CURTO)
     _sidecars(base / "raw")
     assert not converter.convert(base / "raw", base / "lake").errors
     return base

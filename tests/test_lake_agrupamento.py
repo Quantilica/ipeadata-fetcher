@@ -30,6 +30,8 @@ import ipeadata_fetcher.lake as lake_mod  # noqa: E402
 from ipeadata_fetcher.lake import converter  # noqa: E402
 
 from .lake_fixtures import (  # noqa: E402
+    ANOS_ADH,
+    ANOS_ADH_CURTO,
     ANOS_PIB,
     ANOS_PIB_CURTO,
     GOLDEN,
@@ -119,10 +121,15 @@ def _linhas(lake: Path, nome: str = "valores") -> pl.DataFrame:
 
 
 def _molde(
-    base: Path, anos_pib: range, *, novo: bool, monkeypatch: pytest.MonkeyPatch
+    base: Path,
+    anos_pib: range,
+    anos_adh: tuple[int, ...],
+    *,
+    novo: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Path:
     """Bruto sintético e o lake de partida, convertidos uma vez e copiados por teste."""
-    build_raw(base / "raw", anos_pib)
+    build_raw(base / "raw", anos_pib, anos_adh)
     if novo:
         assert not converter.convert(base / "raw", base / "lake").errors
     _legacy_convert(base / "raw", base / "lake_legado", monkeypatch)
@@ -134,7 +141,11 @@ def molde(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Recorte curto da série longa: cada ano dela é um grupo a converter."""
     with pytest.MonkeyPatch.context() as mp:
         return _molde(
-            tmp_path_factory.mktemp("molde"), ANOS_PIB_CURTO, novo=True, monkeypatch=mp
+            tmp_path_factory.mktemp("molde"),
+            ANOS_PIB_CURTO,
+            ANOS_ADH_CURTO,
+            novo=True,
+            monkeypatch=mp,
         )
 
 
@@ -145,6 +156,7 @@ def molde_completo(tmp_path_factory: pytest.TempPathFactory) -> Path:
         return _molde(
             tmp_path_factory.mktemp("molde-completo"),
             ANOS_PIB,
+            ANOS_ADH,
             novo=False,
             monkeypatch=mp,
         )

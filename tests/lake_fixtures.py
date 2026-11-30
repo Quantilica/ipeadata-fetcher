@@ -82,13 +82,21 @@ def _write(path: Path, payload: dict) -> None:
 
 
 ANOS_PIB = range(1950, 2024)
-# Cada ano da série anual é um grupo (Parquet) no lake e cada grupo custa ~30 ms de
-# conversão. Os testes de lake que não dependem da série longa usam este recorte.
-ANOS_PIB_CURTO = range(1950, 1954)
+ANOS_ADH = (1991, 2000, 2010)
+# Cada ano de uma série é um grupo (Parquet) no lake e cada grupo custa dezenas de
+# milissegundos de conversão (uma conexão DuckDB). Os testes de lake que não
+# dependem da série longa nem dos três censos usam estes recortes.
+ANOS_PIB_CURTO = range(1950, 1953)
+ANOS_ADH_CURTO = (2000, 2010)
 
 
-def build_raw(root: Path, anos_pib: range = ANOS_PIB) -> None:
-    """Cria o bruto sob ``root``; ``anos_pib`` são os anos da série anual PIB."""
+def build_raw(
+    root: Path, anos_pib: range = ANOS_PIB, anos_adh: tuple[int, ...] = ANOS_ADH
+) -> None:
+    """Cria o bruto sob ``root``.
+
+    ``anos_pib`` são os anos da série anual PIB; ``anos_adh``, os da regional ADH_IDHM.
+    """
     _write(root / "dimensoes" / "metadados@20261101.json", META)
     _write(
         root / "macro" / "PRECOS_IPCAG@20261105.json",
@@ -130,7 +138,7 @@ def build_raw(root: Path, anos_pib: range = ANOS_PIB) -> None:
     _write(root / "series" / "_seratualizacao.json", {"PIB_ANUAL": "2026-11-01"})
     # regional: vários níveis e anos num arquivo só
     regional = []
-    for a in (1991, 2000, 2010):
+    for a in anos_adh:
         for nivel, terr in (
             ("Municípios", "3550308"),
             ("Municípios", "4118402"),
