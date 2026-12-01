@@ -15,6 +15,7 @@ from typing import Any
 import typer
 from quantilica.cli.sdk import CheckPlanItem, FetcherApp, make_resolve_groups
 from quantilica.cli.ui import get_console
+from quantilica.core.http import HostPolicy, HttpClient
 from quantilica.core.registry import FetcherInfo
 from quantilica.core.sync import FreshnessPolicy
 
@@ -28,6 +29,7 @@ from .backfill import (
 from .catalog import GROUP_ALIASES, GROUPS, is_ativa
 from .catalog import list_datasets as _catalog_list_datasets
 from .client import IpeadataClient
+from .constants import ODATA_HOST
 from .storage import DataRepository
 
 # O SDK espera ``alias -> lista de grupos``; passar a string crua faria ``list("all")``
@@ -132,6 +134,19 @@ fetcher = FetcherApp(
     path_builder=path_builder,
     default_output=Path("/data/ipeadata"),
     freshness_policy=FreshnessPolicy.REMOTE_ONLY,
+    client=HttpClient(
+        timeout=420.0,
+        attempts=4,
+        retry_base_delay=2.0,
+        emulate_browser=True,
+        host_policies={
+            ODATA_HOST: HostPolicy(
+                min_interval=0.25,
+                max_concurrency=2,
+                backoff_base=2.0,
+            )
+        },
+    ),
 )
 
 

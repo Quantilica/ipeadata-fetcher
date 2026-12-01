@@ -35,7 +35,7 @@ class IpeadataClient:
         logger: logging.Logger | None = None,
         workers: int | None = None,
         min_interval: float = 0.25,
-        deadline: float | None = 900.0,
+        deadline: float | None = 1200.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         # Otimização: desabilita HEAD (endpoint OData não suporta → 404)
@@ -56,9 +56,9 @@ class IpeadataClient:
             http2=False,
             emulate_browser=True,
             host_policies=policies,
-            attempts=5,
-            timeout=120.0,
-            retry_base_delay=1.0,
+            attempts=4,
+            timeout=300.0,
+            retry_base_delay=2.0,
         )
         self.logger = logger or get_logger(__name__)
 

@@ -362,3 +362,19 @@ def test_cli_rebuild_state_nao_baixa(monkeypatch, tmp_path: Path) -> None:
     assert "1 série(s) com arquivo" in result.output
     state = json.loads((tmp_path / "series" / backfill.STATE_NAME).read_text())
     assert state == {"A": stamp}
+
+
+def test_run_backfill_pula_sidecar_existente_sem_estado(tmp_path: Path) -> None:
+    stamp = "2026-10-01T12:00:00.000-03:00"
+    series = [_meta("A", stamp), _meta("B", stamp)]
+    a = _canonical(tmp_path, "A", stamp)
+    a.parent.mkdir(parents=True, exist_ok=True)
+    a.with_name(a.name + ".manifest.json").write_text("{}")
+
+    out_dir = tmp_path / "series"
+    path_for = lambda code: _canonical(tmp_path, code, stamp)  # noqa: E731
+    api = FakeOData({"B": [{"VALDATA": "2026-10-01", "VALVALOR": 1.0}]})
+    rep = backfill.run_backfill(series, api, out_dir, today=TODAY, path_for=path_for)
+    assert rep.unchanged == ["A"]
+    assert rep.downloaded == ["B"]
+    assert len(api.calls) == 1

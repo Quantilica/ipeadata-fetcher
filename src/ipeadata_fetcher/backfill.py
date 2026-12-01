@@ -270,6 +270,12 @@ def _run_locked(
         if resume and stamp and state.get(code) == stamp:
             report.unchanged.append(code)
             continue
+        if resume and stamp and path_for is not None:
+            dest = path_for(code)
+            if dest.is_file() or dest.with_name(f"{dest.name}.manifest.json").is_file():
+                state[code] = stamp
+                report.unchanged.append(code)
+                continue
         todo.append((code, stamp))
 
     def fetch(code: str) -> str | None:
