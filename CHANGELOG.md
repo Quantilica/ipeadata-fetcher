@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Alterado
+
+- `lake`: a conversão dos valores abre uma só conexão DuckDB por dataset (`LakeWriter.session()`, do `quantilica-analytics` 0.16.0) para todos os grupos, em vez de uma por grupo. A conversão das séries de exemplo (101 Parquets) caiu de cerca de 2,4 s para 0,85 s, e o resultado gravado é o mesmo. A sessão se fecha ao fim da conversão. O mínimo do `quantilica-analytics` passa a 0.16.0.
+
 ## [0.7.0] - 2026-11-28
 
 ### Alterado

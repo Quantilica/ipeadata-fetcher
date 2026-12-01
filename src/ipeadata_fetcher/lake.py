@@ -9,7 +9,7 @@ import re
 import tempfile
 import unicodedata
 from collections.abc import Sequence
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -794,6 +794,13 @@ def _convert_valores(
     slices = _Slices(periodicidades_do_bruto)
     planned: dict[str, set[Path]] = {d: set() for d in writers}
     dataset_failed: set[str] = set()
+    # Uma conexão DuckDB por writer para todos os grupos da conversão (``session()``
+    # a abre na primeira escrita), em vez de uma por grupo; fechadas ao fim daqui,
+    # nunca mantidas abertas depois da conversão.
+    sessions = ExitStack()
+    for dataset, writer in writers.items():
+        if dataset in VALORES_KEYS:
+            sessions.enter_context(writer.session())
     try:
         for (dataset, p1, per, ano), membros in sorted(
             grupos.items(), key=lambda kv: tuple(map(_slug, kv[0]))
@@ -853,7 +860,10 @@ def _convert_valores(
                     s.ok = False
                 res.errors.append(f"Erro ao converter grupo {group_key}: {exc}")
     finally:
-        slices.close()
+        try:
+            slices.close()
+        finally:
+            sessions.close()
 
     for s in series:
         if s.escrita:

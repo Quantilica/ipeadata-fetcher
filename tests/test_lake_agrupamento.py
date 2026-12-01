@@ -748,3 +748,29 @@ def test_force_reescreve_tudo_sem_duplicar(
     assert not res.errors and res.converted == N_SERIES + DIM
     assert len(_parquets(lake)) == n
     assert _linhas(lake).height == linhas
+
+
+def test_conversao_compartilha_uma_conexao_duckdb_por_writer(
+    raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Os grupos de uma conversão passam por ``LakeWriter.session()``, não por
+    uma conexão DuckDB cada."""
+    import duckdb
+
+    abertas: list[int] = []
+    original = duckdb.connect
+
+    def espiar(*args, **kwargs):
+        abertas.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(duckdb, "connect", espiar)
+    lake = tmp_path / "lake"
+
+    res = converter.convert(raw, lake)
+
+    assert not res.errors
+    grupos = len(_parquets(lake)) + len(_parquets(lake, "valores_regional"))
+    assert grupos >= 10
+    # no máximo uma conexão por dataset de valores (dois), não uma por grupo
+    assert 1 <= len(abertas) <= 2
