@@ -9,7 +9,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Alterado
 
-- Piso de `quantilica-core` na dependência base sobe de 0.19.0 para 0.24.0, o mesmo do extra `docs`.
+- Piso de `quantilica-core` sobe de 0.19.0 para 0.28.2 (dependência base e extra `docs`): o `select_current` passa a preservar o tipo `Path`, e o pyright bloqueante do CI depende disso.
+- O CI passa a rodar o pyright como verificação bloqueante.
 
 ## [0.7.2] - 2026-12-01
 
