@@ -5,6 +5,20 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.7.2] - 2026-12-01
+
+### Corrigido
+
+- Cliente OData: timeouts maiores (300 s por requisição no cliente interno, 420 s no cliente do plugin), 4 tentativas com recuo inicial de 2 s e prazo total de 1200 s por execução. O plugin passa a declarar a política do host OData (intervalo mínimo de 0,25 s, no máximo 2 conexões simultâneas), o que evita estouros de tempo e rajadas em coletas longas.
+- `backfill` com retomada: séries cujo Parquet ou manifesto já existe no destino são marcadas como inalteradas e não são baixadas de novo.
+
+## [0.7.2] - 2026-12-01
+
+### Corrigido
+
+- Cliente OData: timeouts maiores (300 s por requisição no cliente interno, 420 s no cliente do plugin), 4 tentativas com recuo inicial de 2 s e prazo total de 1200 s por execução. O plugin passa a declarar a política do host OData (intervalo mínimo de 0,25 s, no máximo 2 conexões simultâneas), o que evita estouros de tempo e rajadas em coletas longas.
+- `backfill` com retomada: séries cujo Parquet ou manifesto já existe no destino são marcadas como inalteradas e não são baixadas de novo.
+
 ## [0.7.1] - 2026-12-01
 
 ### Alterado
