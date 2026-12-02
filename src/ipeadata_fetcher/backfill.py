@@ -104,7 +104,8 @@ def _lock_fd(fd: int, *, blocking: bool) -> None:
     os.lseek(fd, 0, os.SEEK_SET)
     while True:
         try:
-            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            # msvcrt só existe no Windows: os stubs o definem só em win32.
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)  # pyright: ignore[reportAttributeAccessIssue]
             return
         except OSError as exc:
             if not blocking:
@@ -117,7 +118,7 @@ def _unlock_fd(fd: int) -> None:
         fcntl.flock(fd, fcntl.LOCK_UN)
         return
     os.lseek(fd, 0, os.SEEK_SET)
-    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)  # pyright: ignore[reportAttributeAccessIssue]
 
 
 @contextlib.contextmanager

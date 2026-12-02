@@ -113,8 +113,8 @@ class IpeadataClient:
         *,
         manifest_path: Path | None = None,
         force: bool = False,
-    ) -> DownloadManifest:
-        """Download raw JSON endpoint with SHA-256 manifest.
+    ) -> Path:
+        """Download raw JSON endpoint with SHA-256 manifest; returns the file path.
 
         Bypasses HEAD freshness check (Ipeadata OData returns 404 on HEAD).
         Uses GET streaming to capture headers for manifest.
@@ -122,7 +122,6 @@ class IpeadataClient:
         import hashlib
 
         from quantilica.core.files import ensure_parent, write_stream_atomic
-        from quantilica.core.http import DownloadManifest
         from quantilica.core.manifests import write_manifest_sidecar
 
         target = Path(dest)

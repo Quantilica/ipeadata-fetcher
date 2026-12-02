@@ -234,9 +234,11 @@ def _add_somente_ativas(command_name: str) -> None:
     info = next(
         c
         for c in fetcher.app.registered_commands
-        if c.callback.__name__ == command_name
+        if c.callback is not None and c.callback.__name__ == command_name
     )
     original = info.callback
+    if original is None:  # inalcançável: o filtro acima só aceita comando com callback
+        raise RuntimeError(f"comando {command_name!r} sem callback")
     # As anotações do SDK são strings (``from __future__ import annotations``) e
     # só resolvem nos globais dele: resolve-as aqui para o Typer não as perder.
     hints = typing.get_type_hints(original, include_extras=True)
