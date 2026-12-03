@@ -24,7 +24,12 @@ from quantilica.core.lake import file_key  # noqa: E402
 import ipeadata_fetcher.lake as lake_mod  # noqa: E402
 from ipeadata_fetcher.lake import converter  # noqa: E402
 
-from .lake_fixtures import ANOS_ADH_CURTO, ANOS_PIB_CURTO, _write, build_raw  # noqa: E402
+from .lake_fixtures import (  # noqa: E402
+    ANOS_ADH_CURTO,
+    ANOS_PIB_CURTO,
+    _write,
+    build_raw,
+)
 
 
 @pytest.fixture
