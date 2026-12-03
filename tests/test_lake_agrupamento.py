@@ -691,17 +691,18 @@ def _tira_o_que_nao_gera_parquet(entrada: Path) -> None:
     (base / "series" / "PRECOS_IPCAG@20261101.json").unlink()
     (base / "series" / "PRECOS_INPC@20261101.json").unlink(missing_ok=True)
     # Um arquivo em vários níveis territoriais (partição ``nivel=`` das linhas) é
-    # apontado pela auditoria como duplicata, com o layout antigo e com o novo (ver
-    # ``test_auditoria_acusa_varios_niveis_nos_dois_layouts``): fica só um nível.
+    # apontado como duplicata no layout antigo (ver
+    # ``test_auditoria_aceita_varios_niveis_so_no_layout_agrupado``): fica só um nível.
     adh = [_row("ADH_IDHM", f"{a}-01-01", 0.5, "Estados", "41") for a in (1991, 2000)]
     _write(base / "regional" / "ADH_IDHM@20261105.json", {"value": adh})
 
 
-def test_auditoria_acusa_varios_niveis_nos_dois_layouts(
+def test_auditoria_aceita_varios_niveis_so_no_layout_agrupado(
     raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Um arquivo bruto repartido por ``nivel=`` das linhas é ``versao_duplicada`` na
-    auditoria, antes e depois do agrupamento: a mudança não cria nem tira o achado."""
+    """Um arquivo bruto repartido por ``nivel=`` das linhas: no layout agrupado o membro
+    declara todos os grupos que ocupa e a auditoria aceita; no layout antigo, sem saídas
+    declaradas, continua ``versao_duplicada``."""
     entrada = tmp_path / "entrada"
     shutil.copytree(raw, entrada / "ipeadata")
     (entrada / "ipeadata/macro/VAZIA@20261105.json").unlink()
@@ -718,7 +719,8 @@ def test_auditoria_acusa_varios_niveis_nos_dois_layouts(
         rep = lake_audit(lake, input_dir=entrada, converters={}, rehash=True)
         return [f.message.split(" (")[0] for f in rep.findings]
 
-    assert achados(antigo) == achados(novo) == ["ADH_IDHM@20261105.json"]
+    assert achados(antigo) == ["ADH_IDHM@20261105.json"]
+    assert achados(novo) == []
 
 
 def test_conversao_nao_deixa_temporarios(
