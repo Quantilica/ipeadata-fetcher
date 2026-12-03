@@ -7,6 +7,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Adicionado
+
+- `lake`: o conversor passa a ter `inventory()`, que diz à auditoria do lake o que ele deliberadamente não grava: a cópia de uma série que tem outra mais recente em outra pasta (`macro/`, `social/` e `regional/` contra `series/`) e as versões antigas são `superado`; a resposta sem nenhum valor (`{"value": []}`) e o arquivo de estado do fetcher são `nao_tabular`. Antes, a auditoria cobrava Parquet de todas essas cópias vigentes e reprovava o lake de uma reconstrução completa com milhares de achados `sem_parquet`. A seleção do bruto (vigentes, cópias repetidas, versões antigas) sai de `convert` para uma função só, usada também pelo inventário, então os dois não divergem.
+
 ### Alterado
 
 - Piso de `quantilica-core` sobe de 0.19.0 para 0.28.2 (dependência base e extra `docs`): o `select_current` passa a preservar o tipo `Path`, e o pyright bloqueante do CI depende disso.

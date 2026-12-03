@@ -30,6 +30,7 @@ try:
     from quantilica.core.lake import (
         HIVE_DEFAULT_PARTITION,
         DatasetDescriptor,
+        Planned,
         encode_partition_value,
         file_key,
         parse_partition_path,
@@ -234,6 +235,72 @@ def _mais_recente_entre_pastas(files: Sequence[Path]) -> tuple[list[Path], list[
     )
 
 
+@dataclass
+class _Selecao:
+    """Quais brutos o conversor lê e quais deixa de fora, e por quê."""
+
+    #: dimensões vigentes (``metadados``, ``series``, ``temas``...)
+    dimensoes: list[Path]
+    #: uma cópia vigente por série de valores
+    valores: list[Path]
+    #: cópias vigentes de uma série que tem outra, mais recente, em outra pasta
+    repetidos: list[Path]
+    #: versões antigas (há outra mais nova na mesma pasta)
+    antigos: list[Path]
+    #: pastas em que cada série existe (decide o destino no lake)
+    pastas_da_serie: dict[str, set[str]]
+
+
+def _brutos(input_path: Path) -> list[Path]:
+    """Os JSON do bruto que podem ser dados.
+
+    Os sidecars ``.manifest.json`` acompanham o bruto e não são dados, e o estado
+    interno do fetcher (``_seratualizacao.json``) tampouco.
+    """
+    return [
+        f
+        for f in input_path.rglob("*.json")
+        if f.is_file()
+        and not f.name.endswith(MANIFEST_SIDECAR_SUFFIX)
+        and not f.name.startswith("_")
+    ]
+
+
+def _selecionar_brutos(input_path: Path) -> _Selecao:
+    """Separa o bruto em dimensões, séries a converter, cópias repetidas e antigas."""
+    todos = _brutos(input_path)
+    vigentes = select_current(todos)
+    atuais = set(vigentes)
+    antigos = [f for f in todos if f not in atuais]
+    dimensoes = [f for f in vigentes if file_key(f).lower() in _DIMENSOES_BRUTO]
+    candidatos = [f for f in vigentes if f not in dimensoes]
+    # Pastas em que cada série existe: o destino no lake depende delas e não
+    # da pasta da cópia que venceu, para não mudar de partição (e duplicar
+    # linhas) quando a cópia mais nova passa de uma pasta para outra.
+    pastas: dict[str, set[str]] = {}
+    for f in candidatos:
+        pastas.setdefault(file_key(f), set()).add(f.parent.name.lower())
+    # A mesma série em mais de uma pasta tem um só destino no lake: fica a
+    # cópia mais recente.
+    valores, repetidos = _mais_recente_entre_pastas(candidatos)
+    return _Selecao(dimensoes, valores, repetidos, antigos, pastas)
+
+
+#: Resposta vazia do OData (``{"value": []}``) cabe em poucas centenas de bytes;
+#: só os arquivos menores que isto são abertos para ver se têm valores.
+_TAMANHO_DE_RESPOSTA_VAZIA = 4096
+
+
+def _sem_valores(f: Path) -> bool:
+    """O JSON tem a lista de valores vazia? Só abre o arquivo se for pequeno."""
+    try:
+        if f.stat().st_size > _TAMANHO_DE_RESPOSTA_VAZIA:
+            return False
+        return not _read_json_items(f)
+    except (OSError, ValueError):
+        return False
+
+
 def _with_ativa(df: pl.DataFrame) -> pl.DataFrame:
     """Coluna ``ativa`` (bool) de ``serstatus``: ``A`` ou ausente é ativa."""
     if "serstatus" not in df.columns:
@@ -253,6 +320,49 @@ class IpeadataLakeConverter:
     def datasets(self) -> list[str]:
         """Return available dataset identifiers."""
         return list(DATASETS)
+
+    def inventory(self, input_dir: Path) -> list[Planned]:
+        """O que o conversor faz com cada bruto, para a cobertura da auditoria.
+
+        Usa a mesma seleção de :meth:`convert` (``_selecionar_brutos``):
+
+        * dimensões vigentes geram o Parquet do dataset de mesmo nome (``metadados``
+          e ``series`` vão para ``series``);
+        * versão antiga (há outra mais nova na mesma pasta) e cópia de uma série
+          que tem outra mais recente em outra pasta (``macro/`` e ``series/``, por
+          exemplo) são ``superado``: a série tem um destino só no lake, com a cópia
+          mais recente;
+        * resposta sem nenhum valor (``{"value": []}``) não tem linha para gravar:
+          ``nao_tabular``, o motivo mais próximo que o contrato oferece;
+        * as demais séries devem gerar Parquet; o dataset (``valores`` ou
+          ``valores_regional``) só se sabe lendo as linhas e fica em aberto.
+
+        Sidecars ``*.manifest.json`` não entram. O arquivo de estado do fetcher
+        (nome com ``_`` na frente) é ``nao_tabular``.
+        """
+        input_path = Path(input_dir)
+        if not input_path.is_dir():
+            return []
+        selecao = _selecionar_brutos(input_path)
+        planned: list[Planned] = [
+            Planned(f, skip_reason="superado") for f in selecao.antigos
+        ]
+        planned += [Planned(f, skip_reason="superado") for f in selecao.repetidos]
+        for f in selecao.dimensoes:
+            stem = file_key(f).lower()
+            dataset = "series" if stem in ("metadados", "series") else stem
+            planned.append(Planned(f, dataset=dataset))
+        for f in selecao.valores:
+            if _sem_valores(f):
+                planned.append(Planned(f, skip_reason="nao_tabular"))
+            else:
+                planned.append(Planned(f))
+        planned += [
+            Planned(f, skip_reason="nao_tabular")
+            for f in input_path.rglob("_*.json")
+            if f.is_file() and not f.name.endswith(MANIFEST_SIDECAR_SUFFIX)
+        ]
+        return planned
 
     def convert(
         self,
@@ -312,36 +422,17 @@ class IpeadataLakeConverter:
                 lake_path / self.source_id / "valores_regional", desc_reg, force=force
             )
 
-        # Find current raw files
-        # Os sidecars ``.manifest.json`` acompanham o bruto e não são dados.
-        all_raw_files = [
-            f
-            for f in input_path.rglob("*.json")
-            if f.is_file()
-            and not f.name.endswith(MANIFEST_SIDECAR_SUFFIX)
-            # estado interno do fetcher (``_seratualizacao.json``), não é dado
-            and not f.name.startswith("_")
-        ]
-        active_files = select_current(all_raw_files)
-        # A mesma série em mais de uma pasta tem um só destino no lake: fica a
-        # cópia mais recente.
-        dimensoes = [f for f in active_files if file_key(f).lower() in _DIMENSOES_BRUTO]
-        candidatos_valores = [f for f in active_files if f not in dimensoes]
-        # Pastas em que cada série existe: o destino no lake depende delas e não
-        # da pasta da cópia que venceu, para não mudar de partição (e duplicar
-        # linhas) quando a cópia mais nova passa de uma pasta para outra.
-        pastas_da_serie: dict[str, set[str]] = {}
-        for f in candidatos_valores:
-            pastas_da_serie.setdefault(file_key(f), set()).add(f.parent.name.lower())
-        valores_brutos, repetidos = _mais_recente_entre_pastas(candidatos_valores)
-        for repetido in repetidos:
+        # Find current raw files (a mesma seleção que ``inventory`` declara)
+        selecao = _selecionar_brutos(input_path)
+        pastas_da_serie = selecao.pastas_da_serie
+        for repetido in selecao.repetidos:
             logger.info(
                 "Ipeadata %s/%s: há cópia mais recente da série em outra pasta; "
                 "ignorada",
                 repetido.parent.name,
                 repetido.name,
             )
-        active_files = sorted(dimensoes + valores_brutos)
+        active_files = sorted(selecao.dimensoes + selecao.valores)
 
         # Periodicidade real de cada serie, do arquivo de metadados (PERNOME): só é
         # lida (do lake ou do bruto) se algum dataset de valores está no alvo.
