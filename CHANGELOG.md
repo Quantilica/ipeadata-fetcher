@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.9.0] - 2026-12-06
+
 ### Adicionado
 
 - **Metadados da origem no sidecar.** As séries do catálogo levam a `SERATUALIZACAO` como `source_modified` com `modified_source="catalogo"`; o `sync` (com um `quantilica-cli` que repassa os metadados da origem) e o `backfill` a gravam no `source_meta` do sidecar. O OData não manda `Last-Modified`; se mandasse, o do servidor venceria (`"header"`). Sem data (dimensões, série sem `SERATUALIZACAO`), a procedência é `"coleta"` (`IpeadataFetcherApp.default_modified_source`).
