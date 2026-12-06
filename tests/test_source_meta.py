@@ -163,3 +163,20 @@ class TestSync:
         assert meta is not None
         assert meta.last_modified is None
         assert meta.modified_source == "coleta"
+
+
+def test_manifest_url_e_a_pedida_mesmo_com_redirecionamento(tmp_path) -> None:
+    final = "https://www.ipeadata.gov.br/api/odata4/outro"
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path.endswith("ValoresSerie(SERCODIGO='X')"):
+            return httpx2.Response(302, headers={"Location": final})
+        return httpx2.Response(200, content=BODY)
+
+    http = HttpClient(attempts=1, transport=httpx2.MockTransport(handler))
+    dest = tmp_path / "X.json"
+    IpeadataClient(client=http).download_resource(URL, dest)
+    sidecar = json.loads((tmp_path / "X.json.manifest.json").read_text())
+    assert sidecar["url"] == URL
+    meta = read_sidecar_source_meta(dest)
+    assert meta is not None and meta.requested_url == URL

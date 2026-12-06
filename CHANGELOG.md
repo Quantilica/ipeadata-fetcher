@@ -13,7 +13,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Alterado
 
-- `IpeadataClient.download_resource` grava `source_meta` (`etag`, `last_modified`, `content_type`, `content_length`, `requested_url`, `server_date`, `modified_source`) no lugar de `metadata.remote_last_modified`/`remote_etag`/`remote_content_length`, e aceita `source_modified` e `modified_source`. `manifest.url` passa a ser a URL final da resposta, e `requested_url` a pedida. O arquivo e o `sha256` não mudam.
+- `IpeadataClient.download_resource` grava `source_meta` (`etag`, `last_modified`, `content_type`, `content_length`, `requested_url`, `server_date`, `modified_source`) no lugar de `metadata.remote_last_modified`/`remote_etag`/`remote_content_length`, e aceita `source_modified` e `modified_source`. `manifest.url` continua sendo a URL pedida, e `source_meta.requested_url` a repete. O arquivo e o `sha256` não mudam.
 - Piso de `quantilica-core` sobe para 0.29.0, que traz os campos novos de `SourceMetadata`.
 
 ## [0.8.0] - 2026-12-03

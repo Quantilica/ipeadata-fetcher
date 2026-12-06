@@ -149,10 +149,9 @@ class IpeadataClient:
         sha256 = hashlib.sha256()
         size_bytes = 0
         response_headers: dict[str, str | None] = {}
-        final_url = url
 
         def _stream(cb):
-            nonlocal size_bytes, final_url
+            nonlocal size_bytes
             with self.client.stream("GET", url) as response:
                 response.raise_for_status()
                 # Capture headers from the streaming GET response
@@ -164,7 +163,6 @@ class IpeadataClient:
                     "Date",
                 ):
                     response_headers[name] = response.headers.get(name)
-                final_url = str(getattr(response, "url", None) or url)
                 for chunk in response.iter_bytes():
                     sha256.update(chunk)
                     size_bytes += len(chunk)
@@ -179,7 +177,7 @@ class IpeadataClient:
         manifest = DownloadManifest.from_digest(
             source_id="ipeadata",
             dataset_id="series",
-            url=final_url,
+            url=url,
             sha256=sha256.hexdigest(),
             size_bytes=size_bytes,
             path=str(target.absolute()),
