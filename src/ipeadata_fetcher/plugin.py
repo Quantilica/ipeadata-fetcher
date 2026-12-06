@@ -113,7 +113,16 @@ def inativa_ja_baixada(entry: dict[str, Any], output_dir: Path) -> bool:
     return code in _state_of(output_dir)
 
 
-fetcher = FetcherApp(
+class IpeadataFetcherApp(FetcherApp):
+    """``FetcherApp`` do Ipeadata."""
+
+    # O OData não manda ``Last-Modified`` nem ``ETag``. As séries levam a data do
+    # catálogo (``source_modified``, procedência "catalogo"); o que não tem
+    # data (dimensões, série sem ``SERATUALIZACAO``) registra "coleta".
+    default_modified_source = "coleta"
+
+
+fetcher = IpeadataFetcherApp(
     name="ipeadata",
     help="Séries econômicas, sociais e regionais do Ipeadata",
     info=FetcherInfo(

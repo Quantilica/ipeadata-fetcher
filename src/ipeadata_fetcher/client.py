@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import dataclasses
+import datetime as dt
 import logging
 from pathlib import Path
 from typing import Any
 
+from quantilica.core.dates import isoformat_utc
 from quantilica.core.exceptions import CorruptPayloadError
 from quantilica.core.http import HostPolicy, HttpClient
 from quantilica.core.logging import get_logger
-from quantilica.core.manifests import DownloadManifest
+from quantilica.core.manifests import (
+    DownloadManifest,
+    SourceMetadata,
+    parse_remote_datetime,
+)
 
 from .constants import (
     METADADOS_URL,
@@ -113,11 +120,21 @@ class IpeadataClient:
         *,
         manifest_path: Path | None = None,
         force: bool = False,
+        source_modified: dt.datetime | None = None,
+        modified_source: str | None = None,
     ) -> Path:
         """Download raw JSON endpoint with SHA-256 manifest; returns the file path.
 
         Bypasses HEAD freshness check (Ipeadata OData returns 404 on HEAD).
         Uses GET streaming to capture headers for manifest.
+
+        The sidecar's ``source_meta`` records what the server sent (``ETag``,
+        ``Last-Modified``, ``Content-Type``, ``Content-Length``, ``Date``) and
+        the URL asked for. ``source_modified`` is the date the catalogue gives
+        for the series (``SERATUALIZACAO``), with ``modified_source``
+        (``"catalogo"``); it is used only when the server sends no
+        ``Last-Modified``, which the OData endpoint does not. With no date at
+        all the provenance is ``"coleta"``.
         """
         import hashlib
 
@@ -131,20 +148,23 @@ class IpeadataClient:
         # Ipeadata OData returns 404 on HEAD, but GET works
         sha256 = hashlib.sha256()
         size_bytes = 0
-        response_headers = {}
+        response_headers: dict[str, str | None] = {}
+        final_url = url
 
         def _stream(cb):
-            nonlocal size_bytes, response_headers
+            nonlocal size_bytes, final_url
             with self.client.stream("GET", url) as response:
                 response.raise_for_status()
                 # Capture headers from the streaming GET response
-                response_headers["Last-Modified"] = response.headers.get(
-                    "Last-Modified"
-                )
-                response_headers["ETag"] = response.headers.get("ETag")
-                response_headers["Content-Length"] = response.headers.get(
-                    "Content-Length"
-                )
+                for name in (
+                    "Last-Modified",
+                    "ETag",
+                    "Content-Length",
+                    "Content-Type",
+                    "Date",
+                ):
+                    response_headers[name] = response.headers.get(name)
+                final_url = str(getattr(response, "url", None) or url)
                 for chunk in response.iter_bytes():
                     sha256.update(chunk)
                     size_bytes += len(chunk)
@@ -159,16 +179,60 @@ class IpeadataClient:
         manifest = DownloadManifest.from_digest(
             source_id="ipeadata",
             dataset_id="series",
-            url=url,
+            url=final_url,
             sha256=sha256.hexdigest(),
             size_bytes=size_bytes,
             path=str(target.absolute()),
             producer="ipeadata-fetcher",
-            metadata={
-                "remote_last_modified": response_headers.get("Last-Modified"),
-                "remote_etag": response_headers.get("ETag"),
-                "remote_content_length": response_headers.get("Content-Length"),
-            },
+        )
+        manifest = dataclasses.replace(
+            manifest,
+            source_meta=_source_meta(
+                response_headers,
+                requested_url=url,
+                source_modified=source_modified,
+                modified_source=modified_source,
+            ),
         )
         write_manifest_sidecar(target, manifest)
         return target
+
+
+def _iso(value: str | None) -> str | None:
+    """HTTP-date or ISO text as ISO 8601 UTC, or ``None`` if unparseable."""
+    parsed = parse_remote_datetime(value)
+    return isoformat_utc(parsed) if parsed is not None else None
+
+
+def _source_meta(
+    headers: dict[str, str | None],
+    *,
+    requested_url: str,
+    source_modified: dt.datetime | None,
+    modified_source: str | None,
+) -> SourceMetadata:
+    """``SourceMetadata`` of a GET: the server's date wins over the caller's."""
+    last_modified = _iso(headers.get("Last-Modified"))
+    origin: str | None
+    if last_modified is not None:
+        origin = "header"
+    elif source_modified is not None:
+        if source_modified.tzinfo is None:
+            source_modified = source_modified.replace(tzinfo=dt.UTC)
+        last_modified, origin = isoformat_utc(source_modified), modified_source
+    else:
+        origin = modified_source or "coleta"
+    length: int | None = None
+    try:
+        length = int(headers.get("Content-Length") or 0) or None
+    except ValueError:
+        length = None
+    return SourceMetadata(
+        etag=(headers.get("ETag") or "").strip() or None,
+        last_modified=last_modified,
+        content_type=(headers.get("Content-Type") or "").strip() or None,
+        content_length=length,
+        requested_url=requested_url,
+        server_date=_iso(headers.get("Date")),
+        modified_source=origin,
+    )

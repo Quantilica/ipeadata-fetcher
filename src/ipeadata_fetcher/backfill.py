@@ -41,6 +41,23 @@ _SAVE_LOCK_SUFFIX = ".save.lock"  # lock curto de cada gravação
 DEFAULT_WORKERS = 3  # o que a carga regional de 11 GB (T0.11) usou sem falhas
 
 
+def catalog_origin(stamp: str | None) -> dict[str, Any]:
+    """``source_modified``/``modified_source`` de uma ``SERATUALIZACAO``.
+
+    Vazio quando a série não tem data legível: o cliente então grava a
+    procedência ``"coleta"``. Data sem fuso é tomada como UTC.
+    """
+    if not stamp:
+        return {}
+    try:
+        when = dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return {}
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=dt.UTC)
+    return {"source_modified": when.astimezone(dt.UTC), "modified_source": "catalogo"}
+
+
 class _Downloader(Protocol):
     def download_resource(self, url: str, dest: Path, *args: Any, **kw: Any) -> Any: ...
 
@@ -279,11 +296,11 @@ def _run_locked(
                 continue
         todo.append((code, stamp))
 
-    def fetch(code: str) -> str | None:
+    def fetch(code: str, stamp: str) -> str | None:
         dest = (
             path_for(code) if path_for is not None else out_dir / f"{code}@{today}.json"
         )
-        client.download_resource(valores_serie_url(code), dest)
+        client.download_resource(valores_serie_url(code), dest, **catalog_origin(stamp))
         problem = _check_payload(dest)
         if problem is not None:
             _discard(dest)
@@ -304,7 +321,9 @@ def _run_locked(
     done = 0
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers))
     try:
-        futures = {pool.submit(fetch, code): (code, stamp) for code, stamp in todo}
+        futures = {
+            pool.submit(fetch, code, stamp): (code, stamp) for code, stamp in todo
+        }
         for fut in concurrent.futures.as_completed(futures):
             code, stamp = futures[fut]
             done += 1

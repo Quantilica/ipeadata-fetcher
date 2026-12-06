@@ -7,6 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Metadados da origem no sidecar.** As séries do catálogo levam a `SERATUALIZACAO` como `source_modified` com `modified_source="catalogo"`; o `sync` (com um `quantilica-cli` que repassa os metadados da origem) e o `backfill` a gravam no `source_meta` do sidecar. O OData não manda `Last-Modified`; se mandasse, o do servidor venceria (`"header"`). Sem data (dimensões, série sem `SERATUALIZACAO`), a procedência é `"coleta"` (`IpeadataFetcherApp.default_modified_source`).
+
+### Alterado
+
+- `IpeadataClient.download_resource` grava `source_meta` (`etag`, `last_modified`, `content_type`, `content_length`, `requested_url`, `server_date`, `modified_source`) no lugar de `metadata.remote_last_modified`/`remote_etag`/`remote_content_length`, e aceita `source_modified` e `modified_source`. `manifest.url` passa a ser a URL final da resposta, e `requested_url` a pedida. O arquivo e o `sha256` não mudam.
+- Piso de `quantilica-core` sobe para 0.29.0, que traz os campos novos de `SourceMetadata`.
+
 ## [0.8.0] - 2026-12-03
 
 ### Adicionado

@@ -189,6 +189,16 @@ def _series_to_entries(series_list: list[dict[str, Any]]) -> list[dict[str, Any]
             "ativa": is_ativa(s.get("SERSTATUS")),
             # Carimbo estável de versão: muda só quando a série é atualizada.
             "seratualizacao": s.get("SERATUALIZACAO"),
+            # A mesma data como metadado da origem do sidecar (o OData não manda
+            # ``Last-Modified``); sem ela, o app declara a procedência "coleta".
+            **(
+                {
+                    "source_modified": s["SERATUALIZACAO"],
+                    "modified_source": "catalogo",
+                }
+                if s.get("SERATUALIZACAO")
+                else {}
+            ),
         }
         for s in series_list
         if "SERCODIGO" in s
