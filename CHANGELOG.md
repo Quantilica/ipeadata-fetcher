@@ -7,6 +7,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Adicionado
+
+- Teste da política de frescor declarada e do nome estável da série (data da série e carimbo fixo).
+
 ## [0.9.0] - 2026-12-06
 
 ### Adicionado
