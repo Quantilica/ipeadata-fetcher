@@ -121,7 +121,7 @@ def test_convert_ipeadata_end_to_end(tmp_path: Path) -> None:
     assert not errors_series, f"errors in series: {errors_series}"
     (part_series,) = list(ds_series.glob("*.parquet"))
     df_s = pl.read_parquet(part_series)
-    assert df_s["sercodigo"][0] == "PRECOS_IPCAG"
+    assert df_s["codigo_serie"][0] == "PRECOS_IPCAG"
 
     # Verify valores (macro)
     ds_val = lake_ipea / "valores"
@@ -133,9 +133,9 @@ def test_convert_ipeadata_end_to_end(tmp_path: Path) -> None:
     df_v = pl.read_parquet(part_val)
     assert df_v.height == 2
     # Verify date slicing without timezone shift
-    assert df_v["data"].to_list() == ["2024-01-01", "2024-02-01"]
+    assert df_v["data"].to_list() == [dt.date(2024, 1, 1), dt.date(2024, 2, 1)]
     assert df_v["valor"].to_list() == [105.5, 106.2]
-    assert df_v["nivnome"].to_list() == [None, None]
+    assert df_v["nome_nivel_territorial"].to_list() == [None, None]
 
     # Verify valores_regional
     ds_reg = lake_ipea / "valores_regional"
@@ -147,9 +147,9 @@ def test_convert_ipeadata_end_to_end(tmp_path: Path) -> None:
         )
     )
     df_r = pl.read_parquet(part_reg)
-    assert df_r["data"][0] == "2024-01-01"
+    assert df_r["data"][0] == dt.date(2024, 1, 1)
     assert df_r["valor"][0] == 1500000.0
-    assert df_r["tercodigo"][0] == "3550308"
+    assert df_r["codigo_territorio"][0] == "3550308"
 
 
 # --- Regressão D4: periodicidade/nivel vêm dos metadados/linhas, não fixos -----
@@ -288,13 +288,13 @@ def test_series_dimension_gets_ativa_column(tmp_path: Path) -> None:
     assert not res.errors
     df = pl.read_parquet(next((lake_dir / "ipeadata" / "series").rglob("*.parquet")))
     assert df.schema["ativa"] == pl.Boolean
-    assert dict(zip(df["sercodigo"], df["ativa"], strict=True)) == {
+    assert dict(zip(df["codigo_serie"], df["ativa"], strict=True)) == {
         "A": True,
         "I": False,
         "N": True,
     }
     # o status original continua no lake
-    assert "serstatus" in df.columns
+    assert "status_serie" in df.columns
 
 
 def test_series_without_serstatus_column_defaults_to_ativa(tmp_path: Path) -> None:

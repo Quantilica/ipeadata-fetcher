@@ -1,0 +1,110 @@
+# Contrato de colunas do dataset siconfi/series.
+
+[dataset]
+id = "series"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo_serie"
+nome_na_fonte = ["SERCODIGO"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código único da série, como a fonte publica (por exemplo ABATE12_ABPEBO12); junta com a coluna codigo_serie dos valores."
+
+[[coluna]]
+nome = "nome_serie"
+nome_na_fonte = ["SERNOME"]
+tipo = "string"
+descricao = "Nome da série, em português."
+
+[[coluna]]
+nome = "descricao_serie"
+nome_na_fonte = ["SERCOMENTARIO"]
+tipo = "string"
+descricao = "Comentários sobre a série, em português; pode conter HTML e tabulações."
+
+[[coluna]]
+nome = "data_hora_atualizacao"
+nome_na_fonte = ["SERATUALIZACAO"]
+tipo = "timestamp_utc"
+formato = "iso"
+descricao = "Instante da última carga de dados na série, convertido para UTC (a fonte grava com o fuso, por exemplo -03:00)."
+
+[[coluna]]
+nome = "nome_base"
+nome_na_fonte = ["BASNOME"]
+tipo = "string"
+descricao = "Nome da base de dados da série: Macroeconômico, Regional ou Social."
+
+[[coluna]]
+nome = "sigla_fonte"
+nome_na_fonte = ["FNTSIGLA"]
+tipo = "string"
+descricao = "Sigla ou nome abreviado da fonte da série."
+
+[[coluna]]
+nome = "nome_fonte"
+nome_na_fonte = ["FNTNOME"]
+tipo = "string"
+descricao = "Nome completo da fonte da série."
+
+[[coluna]]
+nome = "url_fonte"
+nome_na_fonte = ["FNTURL"]
+tipo = "string"
+descricao = "Endereço do site da fonte da série; vazio em parte das séries."
+
+[[coluna]]
+nome = "nome_periodicidade"
+nome_na_fonte = ["PERNOME"]
+tipo = "string"
+descricao = "Nome da periodicidade, como a fonte publica: Diária, Mensal, Trimestral, Anual, Decenal, Quinquenal, Quadrienal, Irregular ou Não se aplica. A partição periodicidade dos valores é este texto em minúsculas e sem acento."
+
+[[coluna]]
+nome = "nome_unidade"
+nome_na_fonte = ["UNINOME"]
+tipo = "string"
+descricao = "Nome da unidade dos valores da série."
+
+[[coluna]]
+nome = "nome_multiplicador"
+nome_na_fonte = ["MULNOME"]
+tipo = "string"
+sentinelas = [" "]
+descricao = "Nome do fator multiplicador dos valores da série (mil, milhões, bilhões e outros); nulo quando não há (a fonte manda vazio ou um espaço)."
+
+[[coluna]]
+nome = "status_serie"
+nome_na_fonte = ["SERSTATUS"]
+tipo = "string"
+descricao = "Indica se uma série macroeconômica ainda é atualizada: A (ativa) ou I (inativa); as regionais e sociais não têm."
+
+[[coluna]]
+nome = "codigo_tema"
+nome_na_fonte = ["TEMCODIGO"]
+tipo = "string"
+descricao = "Código do tema da série, como texto; junta com codigo_tema do dataset temas."
+
+[[coluna]]
+nome = "codigo_pais"
+nome_na_fonte = ["PAICODIGO"]
+tipo = "string"
+descricao = "Código do país ou região da série (BRA, USA, WRLD); só vale para séries macroeconômicas. Junta com codigo_pais do dataset paises."
+
+[[coluna]]
+nome = "e_numerica"
+nome_na_fonte = ["SERNUMERICA"]
+tipo = "bool"
+verdadeiro = ["true"]
+falso = ["false"]
+descricao = "Verdadeiro quando a série tem valores numéricos e falso quando são alfanuméricos."
+
+[[coluna]]
+nome = "ativa"
+nome_na_fonte = ["ativa"]
+tipo = "bool"
+verdadeiro = ["true"]
+falso = ["false"]
+descricao = "Verdadeiro quando a série está ativa: status_serie A ou vazio (as regionais e sociais contam como ativas); falso para I. Coluna derivada pelo conversor."

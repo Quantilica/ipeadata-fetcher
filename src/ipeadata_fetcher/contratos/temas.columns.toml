@@ -1,0 +1,27 @@
+# Contrato de colunas do dataset siconfi/temas.
+
+[dataset]
+id = "temas"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo_tema"
+nome_na_fonte = ["TEMCODIGO"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código único do tema, como texto."
+
+[[coluna]]
+nome = "codigo_tema_pai"
+nome_na_fonte = ["TEMCODIGO_PAI"]
+tipo = "string"
+descricao = "Código do tema pai; nulo indica que o registro é um tema, preenchido que é um subtema."
+
+[[coluna]]
+nome = "nome_tema"
+nome_na_fonte = ["TEMNOME"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome do tema, em português."

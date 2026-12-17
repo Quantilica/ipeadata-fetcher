@@ -10,13 +10,14 @@ o arquivo de estado do backfill.
 ``snapshot`` descreve o lake lendo cada Parquet direto (sem hive), por dataset e
 por partição lógica (``base`` ou ``nivel`` e ``periodicidade``), que é a mesma nos
 dois layouts: número de linhas, colunas e tipos, anos das datas, hash do conteúdo
-ordenado e uma amostra. A única diferença de tipo que o agrupamento introduz é
-``valvalor`` inteiro virar ``double`` (um grupo tem um esquema só); o retrato
-normaliza essa coluna para ``Float64`` e guarda à parte o tipo que o arquivo tinha.
-``golden/lake_antes_do_agrupamento.json`` foi gerado pelo conversor de um Parquet por
-série, antes da mudança:
+ordenado e uma amostra. O Parquet é tipado pelo contrato de colunas (``valor`` sempre
+``double``, ``data`` como ``date``); o retrato guarda à parte o tipo de ``valor`` que
+cada arquivo tinha. ``golden/lake_antes_do_agrupamento.json`` descreve o layout de um
+Parquet por série (o do conversor anterior ao agrupamento), recriado pelo auxiliar
+``_legacy_valores`` de ``test_lake_agrupamento`` com o conversor tipado (o golden
+original, de texto, não vale mais depois do contrato):
 
-    uv run --no-sync python -m tests.lake_fixtures --escrever-golden
+    python -m tests.lake_fixtures --escrever-golden
 """
 
 from __future__ import annotations
@@ -202,9 +203,9 @@ def snapshot(lake_dir: Path) -> dict[str, Any]:
             df = pl.read_parquet(arquivo, hive_partitioning=False)
             if "_origem" in df.columns:
                 df = df.drop("_origem")
-            tipo_valvalor = str(df.schema["valvalor"])
-            df = df.with_columns(pl.col("valvalor").cast(pl.Float64))
-            anos = set(df["data"].str.slice(0, 4).unique().to_list())
+            tipo_valvalor = str(df.schema["valor"])
+            df = df.with_columns(pl.col("valor").cast(pl.Float64))
+            anos = set(df["data"].dt.year().cast(pl.Utf8).unique().to_list())
             if "ano" in chaves:
                 assert anos <= {chaves["ano"]}, (arquivo, anos)  # um ano por arquivo
             df = df.select(sorted(df.columns))
@@ -255,12 +256,20 @@ def contagem_de_arquivos(lake_dir: Path) -> dict[str, dict[str, int]]:
 
 
 def _escrever_golden() -> None:
+    import ipeadata_fetcher.lake as lake_mod
     from ipeadata_fetcher.lake import converter
+
+    from .test_lake_agrupamento import _legacy_valores
 
     with tempfile.TemporaryDirectory(prefix="ipeadata-golden-") as tmp:
         raiz = Path(tmp)
         build_raw(raiz / "raw")
-        resultado = converter.convert(raiz / "raw", raiz / "lake")
+        original = lake_mod._convert_valores
+        lake_mod._convert_valores = _legacy_valores  # type: ignore[assignment]
+        try:
+            resultado = converter.convert(raiz / "raw", raiz / "lake")
+        finally:
+            lake_mod._convert_valores = original  # type: ignore[assignment]
         assert not resultado.errors, resultado.errors
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)
         GOLDEN.write_text(

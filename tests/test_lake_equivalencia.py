@@ -1,11 +1,11 @@
 """Prova de equivalência: os valores têm o mesmo conteúdo antes e depois do agrupamento.
 
-``golden/lake_antes_do_agrupamento.json`` foi gerado pelo conversor de um Parquet por
-série (commit anterior à mudança). Aqui o conversor atual lê os mesmos brutos e o
-retrato do lake, por dataset e partição lógica (``base`` ou ``nivel`` e
-``periodicidade``: linhas, colunas, anos, hash do conteúdo ordenado e amostra), tem de
-ser idêntico. A única diferença admitida é de tipo: ``valvalor`` inteiro vira
-``Float64``, porque um grupo tem um esquema só.
+``golden/lake_antes_do_agrupamento.json`` descreve o layout de um Parquet por série
+(o do conversor anterior ao agrupamento), recriado por ``_legacy_valores`` com o
+conversor tipado (``python -m tests.lake_fixtures --escrever-golden``). Aqui o
+conversor atual lê os mesmos brutos e o retrato do lake, por dataset e partição lógica
+(``base`` ou ``nivel`` e ``periodicidade``: linhas, colunas, anos, hash do conteúdo
+ordenado e amostra), tem de ser idêntico.
 """
 
 from __future__ import annotations
@@ -47,12 +47,7 @@ def conversao_completa(tmp_path_factory: pytest.TempPathFactory):  # noqa: ANN20
 def test_conteudo_do_lake_igual_ao_do_conversor_anterior(conversao_completa) -> None:  # noqa: ANN001
     res, lake_dir = conversao_completa
     golden = _golden()
-    # ``converted`` agora conta séries (o conversor anterior contava um arquivo por
-    # série e nível: a ADH_IDHM, com 4 níveis, valia 4).
-    assert (res.converted, res.skipped) == (
-        golden["convertidos"] - 3,
-        golden["puladas"],
-    )
+    assert (res.converted, res.skipped) == (golden["convertidos"], golden["puladas"])
 
     atual = _viaje_json(snapshot(lake_dir))
 
@@ -61,12 +56,9 @@ def test_conteudo_do_lake_igual_ao_do_conversor_anterior(conversao_completa) -> 
         assert sorted(atual[dataset]) == sorted(particoes), dataset
         for particao, esperado in particoes.items():
             obtido = dict(atual[dataset][particao])
-            # Só o tipo de valvalor no arquivo muda (Int64 -> Float64); o conteúdo,
-            # lido como Float64 nos dois, é o mesmo.
             assert obtido.pop("tipos_de_valvalor_no_arquivo") == ["Float64"]
             esperado = dict(esperado)
-            antes = esperado.pop("tipos_de_valvalor_no_arquivo")
-            assert set(antes) <= {"Float64", "Int64"}
+            assert esperado.pop("tipos_de_valvalor_no_arquivo") == ["Float64"]
             assert obtido == esperado, (dataset, particao)
 
 
@@ -115,9 +107,9 @@ def test_lake_profile_devolve_periodo_anual_dos_valores(conversao_completa) -> N
         "2021",
     ]
     assert perfil["linhas"] == [5, 6, 1, 5, 1, 1, 1]
-    assert perfil["colunas"]["valvalor"]["nulos"] == [0, 0, 0, 0, 0, 0, 0]
+    assert perfil["colunas"]["valor"]["nulos"] == [0, 0, 0, 0, 0, 0, 0]
 
     perfil = profile_from_lake(lake, "ipeadata", "valores").perfil
     assert perfil["granularidade"] == "anual"
     assert perfil["periodos"][0] == "1950" and perfil["periodos"][-1] == "2023"
-    assert "sercodigo" in perfil["colunas"] and "_origem" not in perfil["colunas"]
+    assert "codigo_serie" in perfil["colunas"] and "_origem" not in perfil["colunas"]

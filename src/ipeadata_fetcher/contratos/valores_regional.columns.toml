@@ -1,0 +1,46 @@
+# Contrato de colunas do dataset siconfi/valores_regional.
+
+[dataset]
+id = "valores_regional"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo_serie"
+nome_na_fonte = ["SERCODIGO"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código da série, como a fonte publica; junta com codigo_serie do dataset series. É também o valor de _origem."
+
+[[coluna]]
+nome = "data"
+nome_na_fonte = ["VALDATA"]
+tipo = "date"
+formato = "ymd"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Data da observação (o dia, o primeiro dia do mês ou do ano, conforme a periodicidade da série). A fonte entrega o instante da meia-noite com o fuso de Brasília (por exemplo 2020-01-01T00:00:00-03:00, ou -02:00 no horário de verão); o conversor guarda a data local, os 10 primeiros caracteres, sem deslocar o fuso."
+
+[[coluna]]
+nome = "valor"
+nome_na_fonte = ["VALVALOR"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "varia por série"
+obrigatoria = true
+descricao = "Valor da série na data e no território, como publicado; nulo onde a série não tem observação. A unidade e a escala variam por série (nome_unidade e nome_multiplicador em series). É float64 porque as séries trazem de nenhuma a muitas casas decimais e valores de escalas muito diferentes."
+
+[[coluna]]
+nome = "nome_nivel_territorial"
+nome_na_fonte = ["NIVNOME"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Nome do nível territorial da observação, como a fonte publica (por exemplo Municípios ou AMC 1872-00); é a partição nivel sem a normalização."
+
+[[coluna]]
+nome = "codigo_territorio"
+nome_na_fonte = ["TERCODIGO"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do território dentro do nível: código do IBGE ou interno do Ipeadata; ver territorios."

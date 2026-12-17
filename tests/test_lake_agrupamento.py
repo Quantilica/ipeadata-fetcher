@@ -239,14 +239,14 @@ def test_membros_no_rodape_e_origem_nas_linhas(raw: Path, tmp_path: Path) -> Non
     assert {m["rows"] for m in membros.values()} == {12, 3}
     assert all(
         m["origin_sha256"]
-        and m["contract_version"] == 1
+        and m["contract_version"] == 2
         and m["converter_version"] == "1"
         for m in membros.values()
     )
     colunas = pq.ParquetFile(arquivo).schema_arrow.names
     assert colunas == [
-        *("sercodigo", "valdata", "valvalor", "nivnome", "tercodigo", "data", "valor"),
-        "_origem",
+        *("codigo_serie", "data", "valor", "nome_nivel_territorial"),
+        *("codigo_territorio", "_origem"),
     ]
     df = _linhas(lake).filter(
         pl.col("periodicidade") == "mensal", pl.col("ano") == 2020

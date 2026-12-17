@@ -15,27 +15,23 @@
    "Municipios/decenal": 1
   }
  },
- "convertidos": 13,
+ "convertidos": 10,
  "lake": {
   "valores": {
    "macro/__HIVE_DEFAULT_PARTITION__": {
     "amostra": [
      [
-      "2020-01-01",
-      "",
       "SEM_META",
       "",
-      "2020-01-01T00:00:00-03:00",
-      "1.5",
+      "2020-01-01",
+      "",
       "1.5"
      ],
      [
-      "2021-01-01",
-      "",
       "SEM_META",
       "",
-      "2021-01-01T00:00:00-03:00",
-      "1.5",
+      "2021-01-01",
+      "",
       "1.5"
      ]
     ],
@@ -45,35 +41,27 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "4b89e457098f674f5ebde8195a43ba5b719f22c35f68eb3d373f891979ac1dd6",
+    "conteudo_sha256": "bbd217c8da911ebd95c178f601582a042f4248310cf2827b652b510a2d0d314b",
     "linhas": 2,
     "tipos_de_valvalor_no_arquivo": [
      "Float64"
@@ -82,30 +70,24 @@
    "macro/anual": {
     "amostra": [
      [
-      "1950-01-01",
-      "",
       "PIB_ANUAL",
       "",
-      "1950-01-01T00:00:00-03:00",
-      "1.95",
+      "1950-01-01",
+      "",
       "1.95"
      ],
      [
-      "1951-01-01",
-      "",
       "PIB_ANUAL",
       "",
-      "1951-01-01T00:00:00-03:00",
-      "1.951",
+      "1951-01-01",
+      "",
       "1.951"
      ],
      [
-      "1952-01-01",
-      "",
       "PIB_ANUAL",
       "",
-      "1952-01-01T00:00:00-03:00",
-      "1.952",
+      "1952-01-01",
+      "",
       "1.952"
      ]
     ],
@@ -187,35 +169,27 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "c1ea8a868b5092fea050adb0f6953dae915734d3648efe319430b593bfdacc7e",
+    "conteudo_sha256": "bf65badae5471a34daef461d3919993da9f8422602d81adb4bebe53fb75b262b",
     "linhas": 74,
     "tipos_de_valvalor_no_arquivo": [
      "Float64"
@@ -224,29 +198,23 @@
    "macro/diaria": {
     "amostra": [
      [
-      "2019-12-30",
-      "",
       "CAMBIO_D",
       "",
-      "2019-12-30T00:00:00-03:00",
-      "4.0",
+      "2019-12-30",
+      "",
       "4.0"
      ],
      [
-      "2019-12-31",
-      "",
       "CAMBIO_D",
       "",
-      "2019-12-31T00:00:00-03:00",
-      "4.142857142857143",
+      "2019-12-31",
+      "",
       "4.142857142857143"
      ],
      [
-      "2020-01-02",
-      "",
       "CAMBIO_D",
       "",
-      "2020-01-02T00:00:00-03:00",
+      "2020-01-02",
       "",
       ""
      ]
@@ -258,35 +226,27 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "19dea1a09967e1c29e9d722a274cf5ab7dae4fe285b6bccbb1a8f4d422751b29",
+    "conteudo_sha256": "870ee291e8d63554ed7444c76cb299104ec1cccd08b4da01b22e55d0061f2abc",
     "linhas": 6,
     "tipos_de_valvalor_no_arquivo": [
      "Float64"
@@ -295,31 +255,25 @@
    "macro/mensal": {
     "amostra": [
      [
-      "2019-01-01",
+      "PRECOS_ANO",
       "",
-      "PRECOS_IPCAG",
+      "2020-01-01",
       "",
-      "2019-01-01T00:00:00-03:00",
-      "119.1",
-      "119.1"
+      "21.0"
      ],
      [
-      "2019-02-01",
+      "PRECOS_ANO",
       "",
-      "PRECOS_IPCAG",
+      "2020-02-01",
       "",
-      "2019-02-01T00:00:00-03:00",
-      "119.2",
-      "119.2"
+      "22.0"
      ],
      [
-      "2019-03-01",
+      "PRECOS_ANO",
       "",
-      "PRECOS_IPCAG",
+      "2020-03-01",
       "",
-      "2019-03-01T00:00:00-03:00",
-      "119.3",
-      "119.3"
+      "23.0"
      ]
     ],
     "anos": [
@@ -330,39 +284,30 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "504685a317b494acd94368a43e6083d2b9361feab8babf9386872c4d113cd915",
+    "conteudo_sha256": "60a7f3c8fb5e3db85b656de39ffb0addc3f0c6786ca2219dbf6148962be5e7f3",
     "linhas": 78,
     "tipos_de_valvalor_no_arquivo": [
-     "Float64",
-     "Int64"
+     "Float64"
     ]
    }
   },
@@ -370,30 +315,24 @@
    "AMC_91-00/decenal": {
     "amostra": [
      [
-      "1991-01-01",
-      "AMC 91-00",
       "ADH_IDHM",
       "99",
-      "1991-01-01T00:00:00-03:00",
-      "0.5991",
+      "1991-01-01",
+      "AMC 91-00",
       "0.5991"
      ],
      [
-      "2000-01-01",
-      "AMC 91-00",
       "ADH_IDHM",
       "99",
-      "2000-01-01T00:00:00-03:00",
-      "0.6000000000000001",
+      "2000-01-01",
+      "AMC 91-00",
       "0.6000000000000001"
      ],
      [
-      "2010-01-01",
-      "AMC 91-00",
       "ADH_IDHM",
       "99",
-      "2010-01-01T00:00:00-03:00",
-      "0.601",
+      "2010-01-01",
+      "AMC 91-00",
       "0.601"
      ]
     ],
@@ -404,35 +343,27 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "a453e5d5cbc3a7688ea7a01c4079440dbf567d221d0df71617e05b4f7483ed1c",
+    "conteudo_sha256": "4e0160130f4170b902490d665924f65623d1aaea2ff6248c63924b5d851cf4d5",
     "linhas": 3,
     "tipos_de_valvalor_no_arquivo": [
      "Float64"
@@ -441,30 +372,24 @@
    "Brasil/decenal": {
     "amostra": [
      [
-      "1991-01-01",
-      "Brasil",
       "ADH_IDHM",
       "1",
-      "1991-01-01T00:00:00-03:00",
-      "0.5991",
+      "1991-01-01",
+      "Brasil",
       "0.5991"
      ],
      [
-      "2000-01-01",
-      "Brasil",
       "ADH_IDHM",
       "1",
-      "2000-01-01T00:00:00-03:00",
-      "0.6000000000000001",
+      "2000-01-01",
+      "Brasil",
       "0.6000000000000001"
      ],
      [
-      "2010-01-01",
-      "Brasil",
       "ADH_IDHM",
       "1",
-      "2010-01-01T00:00:00-03:00",
-      "0.601",
+      "2010-01-01",
+      "Brasil",
       "0.601"
      ]
     ],
@@ -475,35 +400,27 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "53574860dae5d4e2102b7933b47e92d24b8b8f7ca7375b82b62169edc918b047",
+    "conteudo_sha256": "7e5f551b7f94ae055162cace0bb17a12cbe3b8dc715c1c66cd09353cf454cc93",
     "linhas": 3,
     "tipos_de_valvalor_no_arquivo": [
      "Float64"
@@ -512,21 +429,17 @@
    "Estados/anual": {
     "amostra": [
      [
-      "2000-01-01",
-      "Estados",
       "SOC_X",
       "35",
-      "2000-01-01T00:00:00-03:00",
-      "5.0",
+      "2000-01-01",
+      "Estados",
       "5.0"
      ],
      [
-      "2001-01-01",
-      "Estados",
       "SOC_X",
       "35",
-      "2001-01-01T00:00:00-03:00",
-      "6.0",
+      "2001-01-01",
+      "Estados",
       "6.0"
      ]
     ],
@@ -536,67 +449,53 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "32d5d761b9e406e57fe64345ef6efcd3f0746b89aa5cb618c855ef54470b8e38",
+    "conteudo_sha256": "d1d5e4eeb7e4b1e19e5c33a1672558414a775bdbd374e33257bb6b9e427bc272",
     "linhas": 2,
     "tipos_de_valvalor_no_arquivo": [
-     "Int64"
+     "Float64"
     ]
    },
    "Estados/decenal": {
     "amostra": [
      [
-      "1991-01-01",
-      "Estados",
       "ADH_IDHM",
       "41",
-      "1991-01-01T00:00:00-03:00",
-      "0.5991",
+      "1991-01-01",
+      "Estados",
       "0.5991"
      ],
      [
-      "2000-01-01",
-      "Estados",
       "ADH_IDHM",
       "41",
-      "2000-01-01T00:00:00-03:00",
-      "0.6000000000000001",
+      "2000-01-01",
+      "Estados",
       "0.6000000000000001"
      ],
      [
-      "2010-01-01",
-      "Estados",
       "ADH_IDHM",
       "41",
-      "2010-01-01T00:00:00-03:00",
-      "0.601",
+      "2010-01-01",
+      "Estados",
       "0.601"
      ]
     ],
@@ -607,35 +506,27 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "dc5f2f610bc31566de774c9821a100687742c6e565c18942371831676d97b558",
+    "conteudo_sha256": "61af36ad947a52ff32707f523214b524f601fd24e496f9e0d08fafb9eaff31a5",
     "linhas": 3,
     "tipos_de_valvalor_no_arquivo": [
      "Float64"
@@ -644,30 +535,24 @@
    "Municipios/anual": {
     "amostra": [
      [
-      "2019-01-01",
-      "Municípios",
       "DFEDUCM",
       "3550308",
-      "2019-01-01T00:00:00-03:00",
-      "28509.5",
+      "2019-01-01",
+      "Municípios",
       "28509.5"
      ],
      [
-      "2020-01-01",
-      "Municípios",
       "DFEDUCM",
       "3550308",
-      "2020-01-01T00:00:00-03:00",
-      "30010.0",
+      "2020-01-01",
+      "Municípios",
       "30010.0"
      ],
      [
-      "2021-01-01",
-      "Municípios",
       "DFEDUCM",
       "3550308",
-      "2021-01-01T00:00:00-03:00",
-      "31510.5",
+      "2021-01-01",
+      "Municípios",
       "31510.5"
      ]
     ],
@@ -678,35 +563,27 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "2e8bc77a75ac76c765cc4b0e9ec0d4bc815509712f7643aa4e7633ae6b0dc601",
+    "conteudo_sha256": "3ee43c1dd52e8ee89659ec540b6d20ed1d4ebb894485a79c4b015fb8dc4ee4c7",
     "linhas": 3,
     "tipos_de_valvalor_no_arquivo": [
      "Float64"
@@ -715,31 +592,25 @@
    "Municipios/decenal": {
     "amostra": [
      [
-      "1991-01-01",
-      "Municípios",
       "ADH_IDHM",
       "3550308",
-      "1991-01-01T00:00:00-03:00",
-      "0.5991",
-      "0.5991"
-     ],
-     [
       "1991-01-01",
       "Municípios",
-      "ADH_IDHM",
-      "4118402",
-      "1991-01-01T00:00:00-03:00",
-      "0.5991",
       "0.5991"
      ],
      [
+      "ADH_IDHM",
+      "3550308",
       "2000-01-01",
       "Municípios",
+      "0.6000000000000001"
+     ],
+     [
       "ADH_IDHM",
       "3550308",
-      "2000-01-01T00:00:00-03:00",
-      "0.6000000000000001",
-      "0.6000000000000001"
+      "2010-01-01",
+      "Municípios",
+      "0.601"
      ]
     ],
     "anos": [
@@ -749,35 +620,27 @@
     ],
     "colunas": [
      [
+      "codigo_serie",
+      "String"
+     ],
+     [
+      "codigo_territorio",
+      "String"
+     ],
+     [
       "data",
-      "String"
+      "Date"
      ],
      [
-      "nivnome",
-      "String"
-     ],
-     [
-      "sercodigo",
-      "String"
-     ],
-     [
-      "tercodigo",
-      "String"
-     ],
-     [
-      "valdata",
+      "nome_nivel_territorial",
       "String"
      ],
      [
       "valor",
       "Float64"
-     ],
-     [
-      "valvalor",
-      "Float64"
      ]
     ],
-    "conteudo_sha256": "77457c25dc9f46fca75a8f872759f14f7c7211ec36d7d412538972d292621fdb",
+    "conteudo_sha256": "edf543125b260be5b3ceeda1a7965e85de42651964817494b4adb90e19eb6328",
     "linhas": 6,
     "tipos_de_valvalor_no_arquivo": [
      "Float64"

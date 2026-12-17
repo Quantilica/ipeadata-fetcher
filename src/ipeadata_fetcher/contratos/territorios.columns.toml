@@ -1,0 +1,59 @@
+# Contrato de colunas do dataset siconfi/territorios.
+
+[dataset]
+id = "territorios"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "nome_nivel_territorial"
+nome_na_fonte = ["NIVNOME"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Nome do nível territorial: Brasil, Regiões, Estados, Mesorregiões, Microrregiões, Municípios, Regiões Metropolitanas, Área metropolitana, Países, AMC 20-00, AMC 40-00 e outros; vazio em um registro (o território não definido)."
+
+[[coluna]]
+nome = "codigo_territorio"
+nome_na_fonte = ["TERCODIGO"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código do território dentro do nível: código do IBGE para Brasil, Região, Estado, Mesorregião, Microrregião e Município; para os demais níveis é o valor de uma coluna de uso interno do Ipeadata. Texto; 0 para o Brasil."
+
+[[coluna]]
+nome = "nome_territorio"
+nome_na_fonte = ["TERNOME"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome do território."
+
+[[coluna]]
+nome = "nome_padrao_territorio"
+nome_na_fonte = ["TERNOMEPADRAO"]
+tipo = "string"
+descricao = "Nome padrão do território: em maiúsculas e sem acentos (algumas linhas de países mantêm acento)."
+
+[[coluna]]
+nome = "e_capital"
+nome_na_fonte = ["TERCAPITAL"]
+tipo = "bool"
+verdadeiro = ["true"]
+falso = ["false"]
+descricao = "Verdadeiro quando o território é capital; nulo onde a fonte não informa."
+
+[[coluna]]
+nome = "area_territorio"
+nome_na_fonte = ["TERAREA"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "km²"
+descricao = "Área do território; nula onde a fonte não informa."
+
+[[coluna]]
+nome = "e_nivel_amc"
+nome_na_fonte = ["NIVAMC"]
+tipo = "bool"
+verdadeiro = ["true"]
+falso = ["false"]
+descricao = "Verdadeiro quando o nível é do tipo AMC (área mínima comparável)."

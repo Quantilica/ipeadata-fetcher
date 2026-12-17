@@ -1,0 +1,21 @@
+# Contrato de colunas do dataset siconfi/paises.
+
+[dataset]
+id = "paises"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo_pais"
+nome_na_fonte = ["PAICODIGO"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código do país ou região: ISO 3166-1 alfa-3 para países e quatro caracteres para regiões."
+
+[[coluna]]
+nome = "nome_pais"
+nome_na_fonte = ["PAINOME"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome do país ou região."

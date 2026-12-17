@@ -1,4 +1,17 @@
-"""Universal Hive Parquet Lake converter for ipeadata-fetcher."""
+"""Universal Hive Parquet Lake converter for ipeadata-fetcher.
+
+O Parquet é tipado (``quantilica.schema_version`` 2). Cada dataset tem um contrato de
+colunas, empacotado em ``contratos/<dataset_id>.columns.toml`` e lido por
+:func:`contrato`: ele dá o nome de cada coluna no lake, casa-a com a chave do JSON
+(``nome_na_fonte``) e diz como é lida (``data`` como ``date``, ``valor`` como
+``float64``, instantes em UTC, indicadores lógicos). Os códigos (série, tema,
+território, país) ficam como texto. Uma chave do JSON que o contrato não declara é
+erro, e um valor que não converte, além da tolerância do contrato, também.
+
+Nas séries de valores, o conversor corta ``VALDATA`` nos 10 primeiros caracteres
+(``AAAA-MM-DD``, a data local; a fonte manda a meia-noite com o fuso de Brasília) antes
+do contrato: o motor ainda não lê uma data com fuso, e a hora é sempre zero.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +24,8 @@ import unicodedata
 from collections.abc import Sequence
 from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
+from functools import cache
+from importlib import resources
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -27,8 +42,11 @@ try:
         output_id,
         sha256_file,
     )
+    from quantilica.analytics.lake_tipos import conform_polars
+    from quantilica.analytics.schema import DataContract
     from quantilica.core.lake import (
         HIVE_DEFAULT_PARTITION,
+        SCHEMA_VERSION,
         DatasetDescriptor,
         Planned,
         encode_partition_value,
@@ -63,8 +81,44 @@ VALORES_KEYS = {
 #: (``valores`` ou ``valores_regional``) ou o nome do grupo. O build sem mudança
 #: confere o destino registrado só pela pasta do bruto e pelos metadados; sem o
 #: aumento, o lake gravado com a regra antiga nunca seria reorganizado.
-CONTRACT_VERSION = 1
+CONTRACT_VERSION = 2
 CONVERTER_VERSION = "1"
+
+CONTRACTS_PACKAGE = "ipeadata_fetcher"
+CONTRACTS_DIR = "contratos"
+CONTRACT_SUFFIX = ".columns.toml"
+
+
+@cache
+def contrato(dataset_id: str) -> DataContract:
+    """Devolve o contrato de colunas empacotado de ``dataset_id`` (com cache).
+
+    O contrato é ``contratos/<dataset_id>.columns.toml`` dentro do pacote, lido por
+    :mod:`importlib.resources` para funcionar também a partir de um wheel. A versão de
+    ``valores`` e ``valores_regional`` é ``CONTRACT_VERSION``.
+
+    Raises:
+        FileNotFoundError: O dataset não tem contrato empacotado.
+        ContratoInvalido: O contrato quebra as regras de um contrato tipado.
+    """
+    recurso = (
+        resources.files(CONTRACTS_PACKAGE)
+        / CONTRACTS_DIR
+        / f"{dataset_id}{CONTRACT_SUFFIX}"
+    )
+    if not recurso.is_file():
+        raise FileNotFoundError(
+            f"sem contrato de colunas empacotado para {dataset_id!r}"
+        )
+    return DataContract.from_toml(recurso.read_text(encoding="utf-8"))
+
+
+def _uma_linha(exc: BaseException, limite: int = 600) -> str:
+    """A mensagem de erro numa linha só, para que a coluna e os exemplos da falha de
+    conversão não se percam (o motor lista as colunas nas linhas depois da primeira)."""
+    partes = [linha.strip() for linha in str(exc).splitlines() if linha.strip()]
+    texto = " ".join(partes) if partes else repr(exc)
+    return texto if len(texto) <= limite else texto[: limite - 1] + "…"
 
 
 def _norm_col(col_name: str) -> str:
@@ -116,18 +170,15 @@ def _periodicidades(meta_items: list[dict[str, Any]]) -> dict[str, str | None]:
 def _periodicidades_do_df(df: pl.DataFrame) -> dict[str, str | None]:
     """Como ``_periodicidades``, mas sobre a dimensão ``series`` já no lake.
 
-    O Parquet da dimensão tem as colunas do JSON em minúsculas (``sercodigo``,
-    ``pernome``, ``serperiodicidade``), então dá o mesmo mapa sem reabrir o bruto.
+    O Parquet da dimensão tem ``codigo_serie`` e ``nome_periodicidade`` (o ``SERCODIGO``
+    e o ``PERNOME`` do JSON), então dá o mesmo mapa sem reabrir o bruto.
     """
-    colunas = [
-        c for c in ("sercodigo", "pernome", "serperiodicidade") if c in df.columns
-    ]
     result: dict[str, str | None] = {}
-    for row in df.select(colunas).iter_rows(named=True):
-        code = row.get("sercodigo")
+    for row in df.select("codigo_serie", "nome_periodicidade").iter_rows(named=True):
+        code = row.get("codigo_serie")
         if code:
             result[str(code)] = _partition_value(
-                row.get("pernome") or row.get("serperiodicidade"), lower=True
+                row.get("nome_periodicidade"), lower=True
             )
     return result
 
@@ -175,7 +226,13 @@ class _Periodicidades:
         result: dict[str, str | None] = {}
         for raw_file in self.arquivos:
             key = file_key(raw_file)
-            if not origin_matches(self.series_dir, key, sha256_file(raw_file)):
+            if not origin_matches(
+                self.series_dir,
+                key,
+                sha256_file(raw_file),
+                contract_version=contrato("series").version,
+                contract=contrato("series"),
+            ):
                 raise LookupError(f"{key}: dimensão series do lake desatualizada")
             partes = [
                 p
@@ -392,6 +449,7 @@ class IpeadataLakeConverter:
                     alias=dim,
                     partition_keys=[],
                     partition_types={},
+                    schema_version=SCHEMA_VERSION,
                 )
                 writers[dim] = LakeWriter(
                     lake_path / self.source_id / dim, desc, force=force
@@ -405,6 +463,7 @@ class IpeadataLakeConverter:
                 alias="valores",
                 partition_keys=VALORES_KEYS["valores"],
                 partition_types=partition_types_for(VALORES_KEYS["valores"]),
+                schema_version=SCHEMA_VERSION,
             )
             writers["valores"] = LakeWriter(
                 lake_path / self.source_id / "valores", desc_val, force=force
@@ -417,6 +476,7 @@ class IpeadataLakeConverter:
                 alias="valores_regional",
                 partition_keys=VALORES_KEYS["valores_regional"],
                 partition_types=partition_types_for(VALORES_KEYS["valores_regional"]),
+                schema_version=SCHEMA_VERSION,
             )
             writers["valores_regional"] = LakeWriter(
                 lake_path / self.source_id / "valores_regional", desc_reg, force=force
@@ -455,7 +515,9 @@ class IpeadataLakeConverter:
                 # Já no lake com este sha256: nem abre o JSON. A dimensão segue
                 # contada como convertida a cada execução (ver CHANGELOG).
                 try:
-                    em_dia = writers[dim_key].is_current(raw_file)
+                    em_dia = writers[dim_key].is_current(
+                        raw_file, contract=contrato(dim_key)
+                    )
                 except OSError as exc:
                     logger.debug("Ipeadata %s: sha256 indisponível (%s)", raw_file, exc)
                     em_dia = False
@@ -470,10 +532,18 @@ class IpeadataLakeConverter:
                     df = df.rename({c: _norm_col(c) for c in df.columns})
                     if dim_key == "series":
                         df = _with_ativa(df)
-                    writers[dim_key].write_polars(df, src=raw_file)
+                    writers[dim_key].write_polars(
+                        df,
+                        src=raw_file,
+                        contract=contrato(dim_key),
+                        converter="ipeadata-fetcher",
+                    )
                     res.converted += 1
                 except Exception as exc:
-                    res.errors.append(f"Erro ao converter dimensão {dim_key}: {exc}")
+                    res.errors.append(
+                        f"Erro ao converter dimensão {dim_key} ({raw_file.name}): "
+                        f"{_uma_linha(exc)}"
+                    )
 
         # Valores: um Parquet por (dataset, base|nivel, periodicidade, ano), com todas
         # as séries que têm observações naquele ano. Uma tarefa só de dimensões não
@@ -498,11 +568,18 @@ class IpeadataLakeConverter:
 class _Prepared:
     """Uma série pronta para o lake: linhas normalizadas e destino de cada uma."""
 
+    #: linhas tipadas pelo contrato, mais as colunas de partição (``chave``,
+    #: ``periodicidade`` e ``ano``)
     df: pl.DataFrame
     dataset: str
     periodicidade: str | None
     #: coluna da primeira chave de partição em ``df`` (``base`` ou ``nivel``)
     chave: str
+    #: contagem de valores que viraram nulo por falha de conversão, na série toda
+    cast_nulls: dict[str, int] = field(default_factory=dict)
+    cast_report: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: colunas do contrato que o bruto não trouxe
+    missing: list[str] = field(default_factory=list)
 
 
 def _year(data: pl.Expr) -> pl.Expr:
@@ -521,12 +598,18 @@ def _prepare_series(
     *,
     quiet: bool = False,
 ) -> _Prepared | None:
-    """Lê e normaliza o JSON de uma série; ``None`` se não há o que converter.
+    """Lê o JSON de uma série e o tipa pelo contrato; ``None`` sem nada a converter.
 
-    Colunas: as do JSON em minúsculas, mais ``data`` (AAAA-MM-DD), ``valor`` e as de
-    partição (``base`` ou ``nivel``, ``periodicidade`` e ``ano``). Os tipos das colunas
-    conhecidas são fixados (texto, e ``valvalor`` decimal quando numérico), porque um
-    grupo guarda um esquema só e séries só com valores inteiros inferiam ``Int64``.
+    Antes do contrato, o conversor fixa o que o JSON não garante: o texto das colunas
+    de texto, ``valvalor`` em ``Float64`` quando numérico (séries só com valores
+    inteiros inferiam ``Int64``, e um grupo guarda um esquema só) e ``valdata`` cortada
+    na data ``AAAA-MM-DD`` (o ``ano`` da partição sai dela). O resultado tem as
+    colunas do contrato, na ordem dele, e as de partição (``base`` ou ``nivel``,
+    ``periodicidade`` e ``ano``).
+
+    Raises:
+        TiposError: A série tem uma chave que o contrato não declara ou um valor que
+            não converte (acima da tolerância do contrato).
     """
     log = logger.debug if quiet else logger.warning
     items = _read_json_items(raw_file)
@@ -555,13 +638,11 @@ def _prepare_series(
     if df.schema["valvalor"].is_numeric() or df.schema["valvalor"] == pl.Null:
         df = df.with_columns(pl.col("valvalor").cast(pl.Float64))
 
-    # 1. Date: extract YYYY-MM-DD string slice (no fuso shift)
-    df = df.with_columns(pl.col("valdata").str.slice(0, 10).alias("data"))
-    # 2. Value: Float64
-    df = df.with_columns(
-        pl.col("valvalor").cast(pl.Float64, strict=False).alias("valor")
-    )
-    # 3. Clean empty strings in nivnome and tercodigo to null
+    # 1. Data: os 10 primeiros caracteres (AAAA-MM-DD), sem deslocar o fuso; o
+    #    contrato lê a data. O ``valvalor`` segue como veio (número ou, se a série
+    #    for alfanumérica, texto que o contrato recusa).
+    df = df.with_columns(pl.col("valdata").str.slice(0, 10))
+    # 2. Clean empty strings in nivnome and tercodigo to null
     for col in ("nivnome", "tercodigo"):
         if col in df.columns:
             df = df.with_columns(
@@ -592,7 +673,7 @@ def _prepare_series(
         )
     df = df.with_columns(
         pl.lit(periodicidade, dtype=pl.Utf8).alias("periodicidade"),
-        _year(pl.col("data")).alias("ano"),
+        _year(pl.col("valdata")).alias("ano"),
     )
     invalidas = df["ano"].null_count()
     if invalidas:
@@ -616,10 +697,29 @@ def _prepare_series(
                 raw_file.name,
                 df["nivel"].null_count(),
             )
-        return _Prepared(df, "valores_regional", periodicidade, "nivel")
+        return _tipar(df, "valores_regional", periodicidade, "nivel")
     base = "social" if "social" in pastas else "macro"
-    return _Prepared(
+    return _tipar(
         df.with_columns(pl.lit(base).alias("base")), "valores", periodicidade, "base"
+    )
+
+
+def _tipar(
+    df: pl.DataFrame, dataset: str, periodicidade: str | None, chave: str
+) -> _Prepared:
+    """Aplica o contrato do dataset às colunas de dados; as de partição seguem junto."""
+    chaves = [chave, "periodicidade", "ano"]
+    conformado = conform_polars(df.drop(chaves), contrato(dataset))
+    tipado = conformado.data
+    assert isinstance(tipado, pl.DataFrame)
+    return _Prepared(
+        tipado.with_columns(df.select(chaves)),
+        dataset,
+        periodicidade,
+        chave,
+        dict(conformado.cast_nulls),
+        dict(conformado.cast_report),
+        list(conformado.missing),
     )
 
 
@@ -637,6 +737,10 @@ class _Serie:
     #: grupos (``output_id``) que as linhas da série ocupam: vai no rodapé de cada
     #: grupo em que ela é membro, para o próximo build saber se algum falta
     saidas: list[str] = field(default_factory=list)
+    #: falhas de conversão da série toda (``Conformed``), gravadas em cada grupo dela
+    cast_nulls: dict[str, int] = field(default_factory=dict)
+    cast_report: dict[str, dict[str, Any]] = field(default_factory=dict)
+    missing: list[str] = field(default_factory=list)
     ok: bool = True
     escrita: bool = False
 
@@ -869,10 +973,15 @@ def _convert_valores(
                     prepared.dataset,
                     destinos,
                     _saidas_da_serie(prepared.dataset, list(destinos)),
+                    prepared.cast_nulls,
+                    prepared.cast_report,
+                    prepared.missing,
                 )
             )
         except Exception as exc:
-            res.errors.append(f"Erro ao converter série {raw_file.name}: {exc}")
+            res.errors.append(
+                f"Erro ao converter série {raw_file.name}: {_uma_linha(exc)}"
+            )
             falhas.add(key)
 
     res.errors.extend(avisos_trava)
@@ -919,6 +1028,10 @@ def _convert_valores(
                     key=s.key,
                     sha256=s.sha256,
                     origin_outputs=s.saidas,
+                    contract=contrato(dataset),
+                    cast_nulls=s.cast_nulls,
+                    cast_report=s.cast_report,
+                    missing_columns=s.missing,
                 )
                 for s in membros
             ]
@@ -939,7 +1052,7 @@ def _convert_valores(
                         group_key,
                         group,
                         converter="ipeadata-fetcher",
-                        sort_by=["sercodigo", "data"],
+                        sort_by=["codigo_serie", "data"],
                         **options,
                     )
                     for s in membros:
@@ -949,7 +1062,9 @@ def _convert_valores(
                 dataset_failed.add(dataset)
                 for s in membros:
                     s.ok = False
-                res.errors.append(f"Erro ao converter grupo {group_key}: {exc}")
+                res.errors.append(
+                    f"Erro ao converter grupo {group_key}: {_uma_linha(exc)}"
+                )
     finally:
         try:
             slices.close()
@@ -1147,6 +1262,7 @@ def _pular_sem_ler_bruto(
                     key=k,
                     sha256=sha(k),
                     origin_outputs=declaradas.get(k),
+                    contract=contrato(dataset),
                 )
                 for k in entradas
                 if k in por_chave
