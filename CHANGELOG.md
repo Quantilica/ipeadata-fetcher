@@ -9,7 +9,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+- **Contrato de colunas por dataset** (`src/ipeadata_fetcher/contratos/<dataset_id>.columns.toml`, empacotado com o fetcher e lido por `ipeadata_fetcher.lake.contrato()`): nomes descritivos, chave na fonte, tipo, formato, descrição e unidade de cada coluna dos seis datasets. A tabela Variáveis das páginas em `docs/datasets/` passa a derivar dele.
 - Teste da política de frescor declarada e do nome estável da série (data da série e carimbo fixo).
+
+### Alterado
+
+- **BREAKING (para quem lê o lake): o Parquet passa a ser tipado e os nomes das colunas mudam** (`contract_version` 2, `quantilica.schema_version` 2). Valores: `sercodigo` → `codigo_serie`, `valdata` e `data` (texto) → `data` (`date`), `valvalor` e `valor` (duas cópias) → `valor` (`float64`), `nivnome` → `nome_nivel_territorial`, `tercodigo` → `codigo_territorio`. Séries: `sernome` → `nome_serie`, `sercomentario` → `descricao_serie`, `seratualizacao` → `data_hora_atualizacao` (instante em UTC), `basnome` → `nome_base`, `fntsigla`/`fntnome`/`fnturl` → `sigla_fonte`/`nome_fonte`/`url_fonte`, `pernome` → `nome_periodicidade`, `uninome` → `nome_unidade`, `mulnome` → `nome_multiplicador` (o espaço em branco vira nulo), `serstatus` → `status_serie`, `temcodigo` → `codigo_tema` (texto), `paicodigo` → `codigo_pais`, `sernumerica` → `e_numerica`; `ativa` continua. Temas: `codigo_tema`, `codigo_tema_pai` (texto), `nome_tema`. Territórios: `nome_nivel_territorial`, `codigo_territorio`, `nome_territorio`, `nome_padrao_territorio`, `e_capital`, `area_territorio` (`float64`, km²), `e_nivel_amc`. Países: `codigo_pais`, `nome_pais`. As colunas `data` e `valor` geradas a partir de `valdata` e `valvalor` deixam de existir como cópias: `valdata` (com o fuso) não vai mais para o lake. Um lake gerado por versões anteriores precisa ser reconstruído (`convert --force` não basta: misturaria colunas antigas e novas).
+- Uma chave do JSON que o contrato não declara faz a conversão falhar, com o nome da coluna na mensagem; antes ela entrava como coluna de texto. Texto vazio vira nulo (o território "não definido" passa a ter nível e código nulos).
+- Os membros dos grupos por ano são conformados ao contrato (`conform_polars`) e registram o contrato no rodapé (`contract_id`, `contract_sha256`); mudar o contrato reconverte os grupos sem `--force`.
+- `CONTRACT_VERSION` sobe para 2; a mensagem de erro de uma série ou dimensão passa a ter todas as linhas do erro do motor (antes, só o texto da exceção).
 
 ## [0.9.0] - 2026-12-06
 

@@ -7,18 +7,17 @@ dataset:
   orgao: "Instituto de Pesquisa Econômica Aplicada (Ipea)"
   pagina_oficial: "http://www.ipeadata.gov.br/api/"
   licenca: "Termo de Direitos de Uso do Ipeadata: o conteúdo é informação pública que pode ser livremente distribuída e copiada, com obrigação de citar a fonte Ipeadata; sem garantia de exatidão; http://www.ipeadata.gov.br/iframe_direitouso.aspx"
-  periodicidade: "varia por série (trimestral a decenal na amostra; ver `series.pernome`)"
+  periodicidade: "varia por série (trimestral a decenal na amostra; ver `series.nome_periodicidade`)"
   cobertura: {inicio: "1985", fim: "em-curso"}
   unidade: "valor de uma série regional ou social em uma data e um território"
   granularidade: {espacial: "Brasil, regiões, estados, municípios e outros níveis (AMC, mesorregião, microrregião, área metropolitana)", temporal: "da data da observação: trimestre a década, conforme a série"}
   formato_bruto: "JSON da API OData v4 do Ipeadata (função `ValoresSerie`), um arquivo por série; um arquivo mistura vários níveis territoriais"
-  lake: {estado: convertido, particoes: [nivel, periodicidade, ano], chave: [sercodigo, valdata, nivnome, tercodigo], colunas: 8}
+  lake: {estado: convertido, particoes: [nivel, periodicidade, ano], chave: [codigo_serie, data, nome_nivel_territorial, codigo_territorio], colunas: 6}
   unidades_de_medida:
-    valvalor: "varia por série (series.uninome e series.mulnome)"
-    valor: "varia por série (series.uninome e series.mulnome)"
+    valor: "varia por série (series.nome_unidade e series.nome_multiplicador)"
   dados_pessoais: "nenhum"
   eras: []
-  revisado_em: "2026-11-10"
+  revisado_em: "2026-12-17"
   versao_fetcher: "0.3.2"
 ---
 
@@ -26,7 +25,7 @@ dataset:
 
 ## Resumo
 
-Valores das séries regionais (por exemplo, agências bancárias e despesas dos entes) e sociais (por exemplo, índices de desenvolvimento humano e dados da PNAD Contínua) do Ipeadata. Cada linha traz o território em `nivnome` e `tercodigo`, que se juntam à tabela `territorios`.
+Valores das séries regionais (por exemplo, agências bancárias e despesas dos entes) e sociais (por exemplo, índices de desenvolvimento humano e dados da PNAD Contínua) do Ipeadata. Cada linha traz o território em `nome_nivel_territorial` e `codigo_territorio`, que se juntam à tabela `territorios`.
 
 ## Ficha técnica
 
@@ -38,19 +37,19 @@ Valores das séries regionais (por exemplo, agências bancárias e despesas dos 
 | Órgão | Instituto de Pesquisa Econômica Aplicada (Ipea) |
 | Página oficial | http://www.ipeadata.gov.br/api/ |
 | Licença | Termo de Direitos de Uso do Ipeadata: o conteúdo é informação pública que pode ser livremente distribuída e copiada, com obrigação de citar a fonte Ipeadata; sem garantia de exatidão; http://www.ipeadata.gov.br/iframe_direitouso.aspx |
-| Periodicidade | varia por série (trimestral a decenal na amostra; ver `series.pernome`) |
+| Periodicidade | varia por série (trimestral a decenal na amostra; ver `series.nome_periodicidade`) |
 | Cobertura | 1985 a em-curso |
 | Unidade (uma linha) | valor de uma série regional ou social em uma data e um território |
 | Granularidade | espacial: Brasil, regiões, estados, municípios e outros níveis (AMC, mesorregião, microrregião, área metropolitana); temporal: da data da observação: trimestre a década, conforme a série |
 | Formato bruto | JSON da API OData v4 do Ipeadata (função `ValoresSerie`), um arquivo por série; um arquivo mistura vários níveis territoriais |
 | Estado no lake | convertido |
 | Partições | `nivel`, `periodicidade`, `ano` |
-| Chave | `sercodigo`, `valdata`, `nivnome`, `tercodigo` |
-| Colunas | 8 |
-| Unidades de medida | `valvalor`: varia por série (series.uninome e series.mulnome); `valor`: varia por série (series.uninome e series.mulnome) |
+| Chave | `codigo_serie`, `data`, `nome_nivel_territorial`, `codigo_territorio` |
+| Colunas | 6 |
+| Unidades de medida | `valor`: varia por série (series.nome_unidade e series.nome_multiplicador) |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
-| Revisado em | 2026-11-10 |
+| Revisado em | 2026-12-17 |
 | Versão do fetcher | 0.3.2 |
 
 ## Origem e coleta
@@ -70,30 +69,28 @@ Valores das séries regionais (por exemplo, agências bancárias e despesas dos 
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `sercodigo` | SERCODIGO | texto | Código da série | — | todo |
-| `valdata` | VALDATA | texto | Data do valor, como a API entrega, com hora e fuso | ISO 8601 | todo |
-| `valvalor` | VALVALOR | decimal | Valor da série na data e no território | varia por série; ver `series.uninome` e `series.mulnome` | todo |
-| `nivnome` | NIVNOME | texto | Nome do nível territorial, como na API | ex.: `Municípios`, `AMC 1872-00` | todo |
-| `tercodigo` | TERCODIGO | texto | Código do território dentro do nível | código IBGE ou interno; ver `territorios` | todo |
-| `data` | — (gerada) | texto | Data no formato AAAA-MM-DD (10 primeiros caracteres de `valdata`) | AAAA-MM-DD, texto | todo |
-| `valor` | — (gerada) | decimal | Cópia de `valvalor` convertida para decimal | igual a `valvalor` | todo |
-| `_origem` | — (conversor) | texto | Série de origem da linha: o código do arquivo bruto (`PRECOS_IPCAG`); o rodapé do Parquet lista as séries do arquivo (`quantilica.members`) | — | todo (depois da reconversão) |
+| `codigo_serie` | `SERCODIGO` | texto | Código da série, como a fonte publica; junta com codigo_serie do dataset series. É também o valor de _origem. | — | — |
+| `data` | `VALDATA` | data | Data da observação (o dia, o primeiro dia do mês ou do ano, conforme a periodicidade da série). A fonte entrega o instante da meia-noite com o fuso de Brasília (por exemplo 2020-01-01T00:00:00-03:00, ou -02:00 no horário de verão); o conversor guarda a data local, os 10 primeiros caracteres, sem deslocar o fuso. | — | — |
+| `valor` | `VALVALOR` | número | Valor da série na data e no território, como publicado; nulo onde a série não tem observação. A unidade e a escala variam por série (nome_unidade e nome_multiplicador em series). É float64 porque as séries trazem de nenhuma a muitas casas decimais e valores de escalas muito diferentes. | varia por série | — |
+| `nome_nivel_territorial` | `NIVNOME` | texto | Nome do nível territorial da observação, como a fonte publica (por exemplo Municípios ou AMC 1872-00); é a partição nivel sem a normalização. | — | — |
+| `codigo_territorio` | `TERCODIGO` | texto | Código do território dentro do nível: código do IBGE ou interno do Ipeadata; ver territorios. | — | — |
 
 ## No lake
 
 - Dataset `ipeadata/valores_regional`, particionado por `nivel`, `periodicidade` e `ano` (ano da data da observação, inteiro): `nivel=Municipios/periodicidade=anual/ano=2010/valores_regional_Municipios_anual.parquet`, um arquivo por pasta, com as observações de todas as séries daquele nível e ano. Um arquivo da fonte que mistura níveis ou anos aparece em um arquivo por nível e ano. A coluna `_origem` traz o código da série de cada linha, e o rodapé do Parquet lista as séries do arquivo (`quantilica.members`).
-- `nivel` é `nivnome` sem acento nem espaço (`Regiões` vira `Regioes`, `AMC 1872-00` vira `AMC_1872-00`); sem nível, a linha vai para `nivel=__HIVE_DEFAULT_PARTITION__`.
+- `nivel` é `nome_nivel_territorial` sem acento nem espaço (`Regiões` vira `Regioes`, `AMC 1872-00` vira `AMC_1872-00`); sem nível, a linha vai para `nivel=__HIVE_DEFAULT_PARTITION__`.
 - `periodicidade` como em `valores`.
-- Chave natural: (`sercodigo`, `valdata`, `nivnome`, `tercodigo`), sem repetição na amostra.
-- O conversor lê o JSON da série (`ValoresSerie`), renomeia as colunas para minúsculas e acrescenta `data` (os 10 primeiros caracteres de `valdata`, sem deslocamento de fuso) e `valor` (`valvalor` como decimal; o que não converte vira nulo).
-- Textos vazios em `nivnome` e `tercodigo` viram nulo.
+- Chave natural: (`codigo_serie`, `data`, `nome_nivel_territorial`, `codigo_territorio`), sem repetição na amostra.
+- O conversor lê o JSON da série (`ValoresSerie`) e grava `data` como `date`: a fonte entrega a meia-noite com o fuso de Brasília (`2020-01-01T00:00:00-03:00`, ou `-02:00` no horário de verão), e o lake guarda a data local, os 10 primeiros caracteres, sem deslocar o fuso (o fuso não vai para o lake; o bruto o guarda). `valor` é `float64`, nulo onde a série não tem observação.
+- Os nomes e os tipos das colunas vêm do contrato de colunas do fetcher (`contratos/<dataset_id>.columns.toml`), que também guarda a chave de cada coluna na fonte. Uma chave nova na fonte faz a conversão do arquivo falhar até o contrato declará-la; um valor fora do tipo declarado também (só uma fração mínima, 0,1%, vira nulo, e a contagem fica no rodapé do Parquet, `quantilica.cast_nulls`).
+- Texto vazio em `nome_nivel_territorial` e `codigo_territorio` vira nulo.
 
 ## Cuidados de uso
 
 - **Mesma série em mais de uma pasta** (mesma causa de `valores`): 90 códigos aparecem em `regional/` e `series/`, e 2 em `series/` e `social/` (`PNADCT_PERDESUF` e `PNADCT_TXDSCUPUF`). O conversor mantém só a cópia de carimbo mais recente de qualquer pasta. Antes da correção (até a 0.3.2) a última pasta em ordem alfabética substituía as outras mesmo sendo mais antiga: em `ADMISNC`, a cópia de `series/` (448.562 linhas, de 2026-11-04) vencia a de `regional/` (454.175, de 2026-11-05). Se o lake foi gerado por versão anterior, reconverta (veja o `CHANGELOG.md`).
-- **Junte por nível e código.** `tercodigo` sozinho repete entre níveis; use `nivnome` e `tercodigo` com `territorios`.
-- **Nome do nível.** `nivel` (partição) e `nivnome` (coluna) diferem: `Municipios` e `Municípios`.
-- **Escala e unidade por série.** Consulte `series.uninome` e `series.mulnome`.
+- **Junte por nível e código.** `codigo_territorio` sozinho repete entre níveis; use `nome_nivel_territorial` e `codigo_territorio` com `territorios`.
+- **Nome do nível.** `nivel` (partição) e `nome_nivel_territorial` (coluna) diferem: `Municipios` e `Municípios`.
+- **Escala e unidade por série.** Consulte `series.nome_unidade` e `series.nome_multiplicador`.
 - **Valores muito grandes.** O máximo da amostra é 47,2 bilhões (série de despesa ou crédito); confira a escala antes de agregar níveis.
 - **Não some níveis.** Brasil, regiões, estados e municípios convivem no mesmo dataset; somar todos conta o mesmo valor várias vezes.
 - **Séries sociais.** `base=social` nunca é usada: as séries sociais estão aqui, não em `valores`.
@@ -106,11 +103,11 @@ Valor de uma série para os estados (nível `Estados`), sem somar com outros ní
 import duckdb
 
 duckdb.sql("""
-    SELECT v.data, t.ternome AS estado, v.valor
+    SELECT v.data, t.nome_territorio AS estado, v.valor
     FROM read_parquet('lake/ipeadata/valores_regional/nivel=Estados/**/*.parquet', hive_partitioning = true) v
     JOIN read_parquet('lake/ipeadata/territorios/*.parquet') t
-      ON t.nivnome = 'Estados' AND t.tercodigo = v.tercodigo
-    WHERE v.sercodigo = 'DFCOME'
+      ON t.nome_nivel_territorial = 'Estados' AND t.codigo_territorio = v.codigo_territorio
+    WHERE v.codigo_serie = 'DFCOME'
     ORDER BY v.data, estado
     LIMIT 20
 """).show()

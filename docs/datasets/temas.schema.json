@@ -1,25 +1,25 @@
 {
   "fonte": "ipeadata",
   "dataset": "temas",
-  "gerado_em": "2026-11-10T14:00:48+00:00",
+  "gerado_em": "2026-12-17T15:44:26+00:00",
   "particoes": [],
   "colunas": [
     {
-      "nome": "temcodigo",
+      "nome": "codigo_tema",
       "tipos": [
-        "int64"
+        "string"
       ]
     },
     {
-      "nome": "temcodigo_pai",
+      "nome": "codigo_tema_pai",
       "tipos": [
-        "int64"
+        "string"
       ]
     },
     {
-      "nome": "temnome",
+      "nome": "nome_tema",
       "tipos": [
-        "large_string"
+        "string"
       ]
     }
   ],

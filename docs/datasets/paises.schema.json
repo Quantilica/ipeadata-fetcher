@@ -1,19 +1,19 @@
 {
   "fonte": "ipeadata",
   "dataset": "paises",
-  "gerado_em": "2026-11-10T14:00:48+00:00",
+  "gerado_em": "2026-12-17T15:44:26+00:00",
   "particoes": [],
   "colunas": [
     {
-      "nome": "paicodigo",
+      "nome": "codigo_pais",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "painome",
+      "nome": "nome_pais",
       "tipos": [
-        "large_string"
+        "string"
       ]
     }
   ],

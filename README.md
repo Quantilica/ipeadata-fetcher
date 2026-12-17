@@ -51,6 +51,16 @@ quantilica ipeadata convert -i /data/ipeadata --lake /data/lake
 
 O que cada dataset contém, de onde vem, como chega ao lake e os cuidados de uso: [docs/README.md](docs/README.md).
 
+### Parquet tipado e contrato de colunas
+
+O Parquet do lake é **tipado** e tem nomes descritivos em português (`SERCODIGO` → `codigo_serie`, `VALDATA` → `data`, `VALVALOR` → `valor`, `NIVNOME` → `nome_nivel_territorial`, `TERCODIGO` → `codigo_territorio`). `data` é `date` (a fonte entrega a meia-noite com o fuso de Brasília; o lake guarda a data local), `valor` é `float64` (as séries trazem de nenhuma a muitas casas decimais), `SERATUALIZACAO` vira instante em UTC, os indicadores viram lógicos e os códigos (série, tema, território, país) continuam texto. Nos valores, `base` ou `nivel`, `periodicidade` e `ano` não ficam dentro do Parquet: o leitor os obtém do nome do diretório.
+
+Cada dataset tem um **contrato de colunas**, um arquivo `contratos/<dataset_id>.columns.toml` empacotado com o fetcher. Ele é a fonte única de nomes e tipos: diz o nome da coluna no lake, a chave na fonte, o tipo, o formato, a descrição e a unidade que alimentam a documentação. O conversor o lê por `ipeadata_fetcher.lake.contrato(dataset_id)` e o aplica na escrita; o rodapé do Parquet registra `quantilica.schema_version` e o contrato (nos arquivos agrupados por ano, em cada série membro).
+
+- Uma chave do JSON que o contrato não declara **faz a conversão falhar**, com o nome da coluna na mensagem: declare-a no contrato (e suba `contract_version`) antes de reconverter.
+- Um valor que não converte derruba a série (ou a dimensão) quando passa de 0,1% das linhas; abaixo disso vira nulo e é contado no rodapé (`quantilica.cast_nulls`).
+- Mudar o contrato (versão ou conteúdo) faz o próximo `convert` reconverter os arquivos, sem `--force`.
+
 ## Licença
 
 Distribuído sob licença MIT. Consulte [LICENSE](LICENSE) para mais detalhes.

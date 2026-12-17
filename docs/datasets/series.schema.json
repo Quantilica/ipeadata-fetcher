@@ -1,95 +1,95 @@
 {
   "fonte": "ipeadata",
   "dataset": "series",
-  "gerado_em": "2026-11-10T14:00:48+00:00",
+  "gerado_em": "2026-12-17T15:44:26+00:00",
   "particoes": [],
   "colunas": [
     {
-      "nome": "sercodigo",
+      "nome": "codigo_serie",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "sernome",
+      "nome": "nome_serie",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "sercomentario",
+      "nome": "descricao_serie",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "seratualizacao",
+      "nome": "data_hora_atualizacao",
       "tipos": [
-        "large_string"
+        "timestamp[us, tz=UTC]"
       ]
     },
     {
-      "nome": "basnome",
+      "nome": "nome_base",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "fntsigla",
+      "nome": "sigla_fonte",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "fntnome",
+      "nome": "nome_fonte",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "fnturl",
+      "nome": "url_fonte",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "pernome",
+      "nome": "nome_periodicidade",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "uninome",
+      "nome": "nome_unidade",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "mulnome",
+      "nome": "nome_multiplicador",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "serstatus",
+      "nome": "status_serie",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "temcodigo",
+      "nome": "codigo_tema",
       "tipos": [
-        "int64"
+        "string"
       ]
     },
     {
-      "nome": "paicodigo",
+      "nome": "codigo_pais",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "sernumerica",
+      "nome": "e_numerica",
       "tipos": [
         "bool"
       ]

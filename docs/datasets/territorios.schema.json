@@ -1,47 +1,47 @@
 {
   "fonte": "ipeadata",
   "dataset": "territorios",
-  "gerado_em": "2026-11-10T14:00:48+00:00",
+  "gerado_em": "2026-12-17T15:44:26+00:00",
   "particoes": [],
   "colunas": [
     {
-      "nome": "nivnome",
+      "nome": "nome_nivel_territorial",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "tercodigo",
+      "nome": "codigo_territorio",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "ternome",
+      "nome": "nome_territorio",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "ternomepadrao",
+      "nome": "nome_padrao_territorio",
       "tipos": [
-        "large_string"
+        "string"
       ]
     },
     {
-      "nome": "tercapital",
+      "nome": "e_capital",
       "tipos": [
         "bool"
       ]
     },
     {
-      "nome": "terarea",
+      "nome": "area_territorio",
       "tipos": [
         "double"
       ]
     },
     {
-      "nome": "nivamc",
+      "nome": "e_nivel_amc",
       "tipos": [
         "bool"
       ]

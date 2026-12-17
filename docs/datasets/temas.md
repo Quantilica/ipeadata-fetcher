@@ -12,12 +12,10 @@ dataset:
   unidade: "um tema ou subtema"
   granularidade: {espacial: "não se aplica", temporal: "não se aplica"}
   formato_bruto: "JSON da API OData v4 do Ipeadata (`{\"value\": [...]}`), UTF-8, nomes de campo em maiúsculas"
-  lake: {estado: convertido, particoes: [], chave: [temcodigo], colunas: 3}
-  unidades_de_medida:
-    temcodigo_pai: "código do tema pai (sem unidade)"
+  lake: {estado: convertido, particoes: [], chave: [codigo_tema], colunas: 3}
   dados_pessoais: "nenhum"
   eras: []
-  revisado_em: "2026-11-10"
+  revisado_em: "2026-12-17"
   versao_fetcher: "0.3.2"
 ---
 
@@ -25,7 +23,7 @@ dataset:
 
 ## Resumo
 
-Os temas organizam as séries do Ipeadata em assuntos (por exemplo, Agropecuária) e subtemas. Cada série aponta para um tema por `series.temcodigo`.
+Os temas organizam as séries do Ipeadata em assuntos (por exemplo, Agropecuária) e subtemas. Cada série aponta para um tema por `series.codigo_tema`.
 
 ## Ficha técnica
 
@@ -44,12 +42,12 @@ Os temas organizam as séries do Ipeadata em assuntos (por exemplo, Agropecuári
 | Formato bruto | JSON da API OData v4 do Ipeadata (`{"value": [...]}`), UTF-8, nomes de campo em maiúsculas |
 | Estado no lake | convertido |
 | Partições | — |
-| Chave | `temcodigo` |
+| Chave | `codigo_tema` |
 | Colunas | 3 |
-| Unidades de medida | `temcodigo_pai`: código do tema pai (sem unidade) |
+| Unidades de medida | — |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
-| Revisado em | 2026-11-10 |
+| Revisado em | 2026-12-17 |
 | Versão do fetcher | 0.3.2 |
 
 ## Origem e coleta
@@ -67,21 +65,22 @@ Os temas organizam as séries do Ipeadata em assuntos (por exemplo, Agropecuári
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `temcodigo` | TEMCODIGO | inteiro | Código único do tema | — | todo |
-| `temcodigo_pai` | TEMCODIGO_PAI | inteiro | Código do tema pai; vazio indica que o registro é um tema, preenchido que é um subtema | — | todo |
-| `temnome` | TEMNOME | texto | Nome do tema, em português | até 30 posições | todo |
+| `codigo_tema` | `TEMCODIGO` | texto | Código único do tema, como texto. | — | — |
+| `codigo_tema_pai` | `TEMCODIGO_PAI` | texto | Código do tema pai; nulo indica que o registro é um tema, preenchido que é um subtema. | — | — |
+| `nome_tema` | `TEMNOME` | texto | Nome do tema, em português. | — | — |
 
 ## No lake
 
 - Dataset `ipeadata/temas`, sem partição; um Parquet `temas.parquet`.
-- Chave: `temcodigo`, sem repetição na amostra.
-- Os códigos são inteiros; `temcodigo_pai` tem 27 nulos (os temas).
+- Chave: `codigo_tema`, sem repetição na amostra.
+- Os nomes e os tipos das colunas vêm do contrato de colunas do fetcher (`contratos/<dataset_id>.columns.toml`), que também guarda a chave de cada coluna na fonte. Uma chave nova na fonte faz a conversão do arquivo falhar até o contrato declará-la; um valor fora do tipo declarado também (só uma fração mínima, 0,1%, vira nulo, e a contagem fica no rodapé do Parquet, `quantilica.cast_nulls`).
+- Os códigos são texto (`codigo_tema` e `codigo_tema_pai`, como `series.codigo_tema`); `codigo_tema_pai` é nulo nos temas.
 
 ## Cuidados de uso
 
-- **Subtemas cruzam com séries.** O `temcodigo` de uma série pode ser de um subtema; para agrupar por tema, junte `temcodigo_pai`.
+- **Subtemas cruzam com séries.** O `codigo_tema` de uma série pode ser de um subtema; para agrupar por tema, junte `codigo_tema_pai`.
 - **Retrato, sem histórico.** A dimensão é a lista vigente na data da coleta (2026-11-05); mudanças anteriores não ficam registradas.
-- **Nomes de coluna.** O conversor passa o nome do campo da API para minúsculas, sem acento (`SERNOME` vira `sernome`).
+- **Nomes de coluna.** O lake usa nomes descritivos em português, não os da API (`SERNOME` vira `nome_serie`); a tabela Variáveis mostra a chave de cada coluna na fonte.
 
 ## Exemplos
 
@@ -91,9 +90,9 @@ Subtemas com o nome do tema pai:
 import duckdb
 
 duckdb.sql("""
-    SELECT s.temcodigo, s.temnome AS subtema, p.temnome AS tema
+    SELECT s.codigo_tema, s.nome_tema AS subtema, p.nome_tema AS tema
     FROM read_parquet('lake/ipeadata/temas/*.parquet') s
-    JOIN read_parquet('lake/ipeadata/temas/*.parquet') p ON s.temcodigo_pai = p.temcodigo
+    JOIN read_parquet('lake/ipeadata/temas/*.parquet') p ON s.codigo_tema_pai = p.codigo_tema
     ORDER BY tema, subtema
 """).show()
 ```

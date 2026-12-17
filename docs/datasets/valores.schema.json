@@ -1,7 +1,7 @@
 {
   "fonte": "ipeadata",
   "dataset": "valores",
-  "gerado_em": "2026-11-10T14:00:48+00:00",
+  "gerado_em": "2026-12-17T15:44:26+00:00",
   "particoes": [
     "base",
     "periodicidade",
@@ -9,53 +9,53 @@
   ],
   "colunas": [
     {
-      "nome": "sercodigo",
+      "nome": "codigo_serie",
       "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "valdata",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "valvalor",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "nivnome",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "tercodigo",
-      "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "1944",
+      "periodo_fim": "2026"
     },
     {
       "nome": "data",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "1944",
+      "periodo_fim": "2026"
     },
     {
       "nome": "valor",
       "tipos": [
         "double"
-      ]
+      ],
+      "periodo_inicio": "1944",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_nivel_territorial",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "1944",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_territorio",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "1944",
+      "periodo_fim": "2026"
     },
     {
       "nome": "_origem",
       "tipos": [
         "string"
-      ]
+      ],
+      "periodo_inicio": "1944",
+      "periodo_fim": "2026"
     }
   ],
-  "arquivos": 7
+  "arquivos": 154
 }

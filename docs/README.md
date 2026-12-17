@@ -24,8 +24,8 @@ O termo de Direitos de Uso do Ipeadata (`http://www.ipeadata.gov.br/iframe_direi
 
 ## Como os conjuntos se relacionam
 
-- `valores` e `valores_regional` se juntam a `series` por `sercodigo`; a unidade (`uninome`) e o multiplicador (`mulnome`) de cada série estão só em `series`.
-- `valores_regional` se junta a `territorios` por `nivnome` e `tercodigo`.
+- `valores` e `valores_regional` se juntam a `series` por `codigo_serie`; a unidade (`nome_unidade`) e o multiplicador (`nome_multiplicador`) de cada série estão só em `series`.
+- `valores_regional` se junta a `territorios` por `nome_nivel_territorial` e `codigo_territorio`.
 - `series.temcodigo` se junta a `temas`; `series.paicodigo`, a `paises`.
 
 ## Quebras que valem para mais de um conjunto
