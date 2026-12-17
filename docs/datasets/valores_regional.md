@@ -69,11 +69,11 @@ Valores das séries regionais (por exemplo, agências bancárias e despesas dos 
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `codigo_serie` | `SERCODIGO` | texto | Código da série, como a fonte publica; junta com codigo_serie do dataset series. É também o valor de _origem. | — | — |
-| `data` | `VALDATA` | data | Data da observação (o dia, o primeiro dia do mês ou do ano, conforme a periodicidade da série). A fonte entrega o instante da meia-noite com o fuso de Brasília (por exemplo 2020-01-01T00:00:00-03:00, ou -02:00 no horário de verão); o conversor guarda a data local, os 10 primeiros caracteres, sem deslocar o fuso. | — | — |
-| `valor` | `VALVALOR` | número | Valor da série na data e no território, como publicado; nulo onde a série não tem observação. A unidade e a escala variam por série (nome_unidade e nome_multiplicador em series). É float64 porque as séries trazem de nenhuma a muitas casas decimais e valores de escalas muito diferentes. | varia por série | — |
-| `nome_nivel_territorial` | `NIVNOME` | texto | Nome do nível territorial da observação, como a fonte publica (por exemplo Municípios ou AMC 1872-00); é a partição nivel sem a normalização. | — | — |
-| `codigo_territorio` | `TERCODIGO` | texto | Código do território dentro do nível: código do IBGE ou interno do Ipeadata; ver territorios. | — | — |
+| `codigo_serie` | `SERCODIGO` | texto | Código da série, como a fonte publica; junta com codigo_serie do dataset series. É também o valor de _origem. | — | 1820 a 2026 |
+| `data` | `VALDATA` | data | Data da observação (o dia, o primeiro dia do mês ou do ano, conforme a periodicidade da série). A fonte entrega o instante da meia-noite com o fuso de Brasília (por exemplo 2020-01-01T00:00:00-03:00, ou -02:00 no horário de verão); o lake guarda a data local escrita, sem deslocar o fuso. | — | 1820 a 2026 |
+| `valor` | `VALVALOR` | número | Valor da série na data e no território, como publicado; nulo onde a série não tem observação. A unidade e a escala variam por série (nome_unidade e nome_multiplicador em series). É float64 porque as séries trazem de nenhuma a muitas casas decimais e valores de escalas muito diferentes. | varia por série | 1820 a 2026 |
+| `nome_nivel_territorial` | `NIVNOME` | texto | Nome do nível territorial da observação, como a fonte publica (por exemplo Municípios ou AMC 1872-00); é a partição nivel sem a normalização. | — | 1820 a 2026 |
+| `codigo_territorio` | `TERCODIGO` | texto | Código do território dentro do nível: código do IBGE ou interno do Ipeadata; ver territorios. | — | 1820 a 2026 |
 
 ## No lake
 
@@ -81,7 +81,7 @@ Valores das séries regionais (por exemplo, agências bancárias e despesas dos 
 - `nivel` é `nome_nivel_territorial` sem acento nem espaço (`Regiões` vira `Regioes`, `AMC 1872-00` vira `AMC_1872-00`); sem nível, a linha vai para `nivel=__HIVE_DEFAULT_PARTITION__`.
 - `periodicidade` como em `valores`.
 - Chave natural: (`codigo_serie`, `data`, `nome_nivel_territorial`, `codigo_territorio`), sem repetição na amostra.
-- O conversor lê o JSON da série (`ValoresSerie`) e grava `data` como `date`: a fonte entrega a meia-noite com o fuso de Brasília (`2020-01-01T00:00:00-03:00`, ou `-02:00` no horário de verão), e o lake guarda a data local, os 10 primeiros caracteres, sem deslocar o fuso (o fuso não vai para o lake; o bruto o guarda). `valor` é `float64`, nulo onde a série não tem observação.
+- O conversor lê o JSON da série (`ValoresSerie`) e grava `data` como `date`: a fonte entrega a meia-noite com o fuso de Brasília (`2020-01-01T00:00:00-03:00`, ou `-02:00` no horário de verão), e o lake guarda a data local escrita, sem deslocar o fuso (o contrato lê `VALDATA` com o formato `ymd_zero`; o fuso não vai para o lake e o bruto o guarda). `valor` é `float64`, nulo onde a série não tem observação.
 - Os nomes e os tipos das colunas vêm do contrato de colunas do fetcher (`contratos/<dataset_id>.columns.toml`), que também guarda a chave de cada coluna na fonte. Uma chave nova na fonte faz a conversão do arquivo falhar até o contrato declará-la; um valor fora do tipo declarado também (só uma fração mínima, 0,1%, vira nulo, e a contagem fica no rodapé do Parquet, `quantilica.cast_nulls`).
 - Texto vazio em `nome_nivel_territorial` e `codigo_territorio` vira nulo.
 

@@ -2,7 +2,7 @@
 
 [dataset]
 id = "valores_regional"
-contract_version = 2
+contract_version = 3
 colunas_extras = "erro"
 
 [[coluna]]
@@ -17,10 +17,10 @@ descricao = "Código da série, como a fonte publica; junta com codigo_serie do 
 nome = "data"
 nome_na_fonte = ["VALDATA"]
 tipo = "date"
-formato = "ymd"
+formato = "ymd_zero"
 obrigatoria = true
 chave_cruzamento = true
-descricao = "Data da observação (o dia, o primeiro dia do mês ou do ano, conforme a periodicidade da série). A fonte entrega o instante da meia-noite com o fuso de Brasília (por exemplo 2020-01-01T00:00:00-03:00, ou -02:00 no horário de verão); o conversor guarda a data local, os 10 primeiros caracteres, sem deslocar o fuso."
+descricao = "Data da observação (o dia, o primeiro dia do mês ou do ano, conforme a periodicidade da série). A fonte entrega o instante da meia-noite com o fuso de Brasília (por exemplo 2020-01-01T00:00:00-03:00, ou -02:00 no horário de verão); o lake guarda a data local escrita, sem deslocar o fuso."
 
 [[coluna]]
 nome = "valor"

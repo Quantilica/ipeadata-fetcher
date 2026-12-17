@@ -8,9 +8,11 @@ colunas, empacotado em ``contratos/<dataset_id>.columns.toml`` e lido por
 território, país) ficam como texto. Uma chave do JSON que o contrato não declara é
 erro, e um valor que não converte, além da tolerância do contrato, também.
 
-Nas séries de valores, o conversor corta ``VALDATA`` nos 10 primeiros caracteres
-(``AAAA-MM-DD``, a data local; a fonte manda a meia-noite com o fuso de Brasília) antes
-do contrato: o motor ainda não lê uma data com fuso, e a hora é sempre zero.
+Nas séries de valores, ``VALDATA`` chega como a meia-noite com o fuso de Brasília
+(``2020-01-01T00:00:00-03:00``, ou ``-02:00`` no horário de verão); o contrato a lê
+direto com o formato ``ymd_zero``, que guarda a data local escrita (sem converter o
+fuso) e recusa uma hora diferente de zero. O ``ano`` da partição sai dos 4 primeiros
+caracteres do mesmo texto.
 """
 
 from __future__ import annotations
@@ -81,7 +83,7 @@ VALORES_KEYS = {
 #: (``valores`` ou ``valores_regional``) ou o nome do grupo. O build sem mudança
 #: confere o destino registrado só pela pasta do bruto e pelos metadados; sem o
 #: aumento, o lake gravado com a regra antiga nunca seria reorganizado.
-CONTRACT_VERSION = 2
+CONTRACT_VERSION = 3
 CONVERTER_VERSION = "1"
 
 CONTRACTS_PACKAGE = "ipeadata_fetcher"
@@ -602,8 +604,8 @@ def _prepare_series(
 
     Antes do contrato, o conversor fixa o que o JSON não garante: o texto das colunas
     de texto, ``valvalor`` em ``Float64`` quando numérico (séries só com valores
-    inteiros inferiam ``Int64``, e um grupo guarda um esquema só) e ``valdata`` cortada
-    na data ``AAAA-MM-DD`` (o ``ano`` da partição sai dela). O resultado tem as
+    inteiros inferiam ``Int64``, e um grupo guarda um esquema só). O ``ano`` da partição
+    sai de ``valdata`` (o contrato lê a data com o fuso). O resultado tem as
     colunas do contrato, na ordem dele, e as de partição (``base`` ou ``nivel``,
     ``periodicidade`` e ``ano``).
 
@@ -638,10 +640,9 @@ def _prepare_series(
     if df.schema["valvalor"].is_numeric() or df.schema["valvalor"] == pl.Null:
         df = df.with_columns(pl.col("valvalor").cast(pl.Float64))
 
-    # 1. Data: os 10 primeiros caracteres (AAAA-MM-DD), sem deslocar o fuso; o
-    #    contrato lê a data. O ``valvalor`` segue como veio (número ou, se a série
+    # 1. Data: ``valdata`` segue como veio (``AAAA-MM-DDT00:00:00-03:00``); o contrato a
+    #    lê com ``ymd_zero``. O ``valvalor`` segue como veio (número ou, se a série
     #    for alfanumérica, texto que o contrato recusa).
-    df = df.with_columns(pl.col("valdata").str.slice(0, 10))
     # 2. Clean empty strings in nivnome and tercodigo to null
     for col in ("nivnome", "tercodigo"):
         if col in df.columns:

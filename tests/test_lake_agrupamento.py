@@ -239,7 +239,7 @@ def test_membros_no_rodape_e_origem_nas_linhas(raw: Path, tmp_path: Path) -> Non
     assert {m["rows"] for m in membros.values()} == {12, 3}
     assert all(
         m["origin_sha256"]
-        and m["contract_version"] == 2
+        and m["contract_version"] == lake_mod.CONTRACT_VERSION
         and m["converter_version"] == "1"
         for m in membros.values()
     )

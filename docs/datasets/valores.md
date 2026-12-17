@@ -70,11 +70,11 @@ Os valores das séries macroeconômicas do Ipeadata (câmbio, juros, preços, pr
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `codigo_serie` | `SERCODIGO` | texto | Código da série, como a fonte publica; junta com codigo_serie do dataset series. É também o valor de _origem. | — | — |
-| `data` | `VALDATA` | data | Data da observação (o dia, o primeiro dia do mês ou do ano, conforme a periodicidade da série). A fonte entrega o instante da meia-noite com o fuso de Brasília (por exemplo 2020-01-01T00:00:00-03:00, ou -02:00 no horário de verão); o conversor guarda a data local, os 10 primeiros caracteres, sem deslocar o fuso. | — | — |
-| `valor` | `VALVALOR` | número | Valor da série na data, como publicado; nulo onde a série não tem observação. A unidade e a escala variam por série (nome_unidade e nome_multiplicador em series). É float64 porque as séries trazem de nenhuma a muitas casas decimais e valores de escalas muito diferentes. | varia por série | — |
-| `nome_nivel_territorial` | `NIVNOME` | texto | Nome do nível territorial; sempre nulo na base macroeconômica. | — | — |
-| `codigo_territorio` | `TERCODIGO` | texto | Código do território; sempre nulo na base macroeconômica. | — | — |
+| `codigo_serie` | `SERCODIGO` | texto | Código da série, como a fonte publica; junta com codigo_serie do dataset series. É também o valor de _origem. | — | 1944 a 2026 |
+| `data` | `VALDATA` | data | Data da observação (o dia, o primeiro dia do mês ou do ano, conforme a periodicidade da série). A fonte entrega o instante da meia-noite com o fuso de Brasília (por exemplo 2020-01-01T00:00:00-03:00, ou -02:00 no horário de verão); o lake guarda a data local escrita, sem deslocar o fuso. | — | 1944 a 2026 |
+| `valor` | `VALVALOR` | número | Valor da série na data, como publicado; nulo onde a série não tem observação. A unidade e a escala variam por série (nome_unidade e nome_multiplicador em series). É float64 porque as séries trazem de nenhuma a muitas casas decimais e valores de escalas muito diferentes. | varia por série | 1944 a 2026 |
+| `nome_nivel_territorial` | `NIVNOME` | texto | Nome do nível territorial; sempre nulo na base macroeconômica. | — | 1944 a 2026 |
+| `codigo_territorio` | `TERCODIGO` | texto | Código do território; sempre nulo na base macroeconômica. | — | 1944 a 2026 |
 
 ## No lake
 
@@ -82,7 +82,7 @@ Os valores das séries macroeconômicas do Ipeadata (câmbio, juros, preços, pr
 - `base` é `macro`, exceto quando a pasta do bruto se chama `social`; como as séries sociais têm `nome_nivel_territorial` preenchido, elas vão para `valores_regional`, e `base=social` não ocorre na prática.
 - `periodicidade` vem do metadado da série (`nome_periodicidade`) em minúsculas e sem acento: `diaria`, `mensal`, `trimestral`, `anual`, `decenal`, `quinquenal`, `quadrienal`, `irregular`, `nao_se_aplica`. Série sem periodicidade nos metadados vai para `periodicidade=__HIVE_DEFAULT_PARTITION__`.
 - Chave natural: (`codigo_serie`, `data`), sem repetição na amostra.
-- O conversor lê o JSON da série (`ValoresSerie`) e grava `data` como `date`: a fonte entrega a meia-noite com o fuso de Brasília (`2020-01-01T00:00:00-03:00`, ou `-02:00` no horário de verão), e o lake guarda a data local, os 10 primeiros caracteres, sem deslocar o fuso (o fuso não vai para o lake; o bruto o guarda). `valor` é `float64` (série só com valores inteiros também), nulo onde a série não tem observação.
+- O conversor lê o JSON da série (`ValoresSerie`) e grava `data` como `date`: a fonte entrega a meia-noite com o fuso de Brasília (`2020-01-01T00:00:00-03:00`, ou `-02:00` no horário de verão), e o lake guarda a data local escrita, sem deslocar o fuso (o contrato lê `VALDATA` com o formato `ymd_zero`; o fuso não vai para o lake e o bruto o guarda). `valor` é `float64` (série só com valores inteiros também), nulo onde a série não tem observação.
 - Os nomes e os tipos das colunas vêm do contrato de colunas do fetcher (`contratos/<dataset_id>.columns.toml`), que também guarda a chave de cada coluna na fonte. Uma chave nova na fonte faz a conversão do arquivo falhar até o contrato declará-la; um valor fora do tipo declarado também (só uma fração mínima, 0,1%, vira nulo, e a contagem fica no rodapé do Parquet, `quantilica.cast_nulls`).
 - Texto vazio em `nome_nivel_territorial` e `codigo_territorio` vira nulo.
 - Séries cuja resposta não tem `VALDATA` e `VALVALOR`, e séries vazias, são ignoradas com um aviso no log e contadas como puladas (`skipped`).

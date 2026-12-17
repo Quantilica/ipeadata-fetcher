@@ -254,7 +254,9 @@ def test_contrato_empacotado_e_achado_pelo_importlib_resources(dataset: str) -> 
 
     assert isinstance(contract, DataContract)
     assert contract.dataset_id == dataset
-    assert contract.version == 2
+    assert contract.version == (
+        CONTRACT_VERSION if dataset.startswith("valores") else 2
+    )
     assert contract.conformado
     assert contract.colunas_extras == "erro"
     assert contrato(dataset) is contract  # cache
@@ -513,6 +515,22 @@ def test_data_impossivel_derruba_a_serie(tmp_path: Path) -> None:
     assert "data" in erro
 
 
+def test_hora_diferente_de_zero_na_data_derruba_a_serie(tmp_path: Path) -> None:
+    raiz = _bruto(tmp_path / "raw")
+    linhas = [
+        {
+            **_row("PRECOS_IPCAG", "2024-02-01", 1.0),
+            "VALDATA": "2024-02-01T03:00:00-03:00",
+        }
+    ] * 20
+    _write(raiz / "macro" / "PRECOS_IPCAG@20261106.json", {"value": linhas})
+
+    resultado = converter.convert(raiz, tmp_path / "lake")
+
+    [erro] = [e for e in resultado.errors if "PRECOS_IPCAG" in e]
+    assert "data" in erro
+
+
 def test_serie_sem_valdata_continua_ignorada(tmp_path: Path) -> None:
     raiz = _bruto(tmp_path / "raw")
     _write(
@@ -544,7 +562,10 @@ def test_contrato_editado_reconverte_dimensao_e_valores(
         dataset: DataContract.from_toml(
             contrato(dataset)
             .to_toml()
-            .replace("contract_version = 2", "contract_version = 3")
+            .replace(
+                f"contract_version = {contrato(dataset).version}",
+                f"contract_version = {contrato(dataset).version + 1}",
+            )
         )
         for dataset in ("series", "valores")
     }
@@ -552,7 +573,7 @@ def test_contrato_editado_reconverte_dimensao_e_valores(
         "ipeadata_fetcher.lake.contrato",
         lambda dataset: editados.get(dataset, contrato.__wrapped__(dataset)),
     )
-    monkeypatch.setattr("ipeadata_fetcher.lake.CONTRACT_VERSION", 3)
+    monkeypatch.setattr("ipeadata_fetcher.lake.CONTRACT_VERSION", CONTRACT_VERSION + 1)
 
     refeito = converter.convert(bruto, lake, datasets=["series", "valores"])
 
