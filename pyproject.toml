@@ -25,17 +25,13 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "quantilica-core>=0.29.0",
+    "quantilica-core>=0.38.0",
 ]
 
 [project.optional-dependencies]
 analysis = [
     "polars>=1.0.0",
-    # PENDENTE (release): o conversor usa o contrato de colunas tipado
-    # (DataContract.from_toml, conform_polars e GroupMember(contract=)), que ainda não está
-    # numa versão publicada do quantilica-analytics; subir este piso (e o do
-    # quantilica-core, por SCHEMA_VERSION) para a versão que o trouxer.
-    "quantilica-analytics>=0.16.1",
+    "quantilica-analytics>=0.24.0",
 ]
 
 [project.urls]
@@ -56,7 +52,7 @@ ipeadata = "ipeadata_fetcher.lake:converter"
 
 [dependency-groups]
 dev = [
-    "quantilica-core[docs]>=0.29.0",
+    "quantilica-core[docs]>=0.38.0",
     "pyright>=1.1.400",
     "ruff>=0.9.0",
     "pytest>=8.0.0",
