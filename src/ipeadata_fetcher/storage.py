@@ -53,7 +53,7 @@ class DataRepository(BaseDataRepository):
                 base_id, partition, ext=ext, timestamp=timestamp
             )
         elif quarter is not None:
-            partition = f"{year}-T{quarter:02d}"
+            partition = f"{year}-T{int(quarter)}"
             if slug:
                 partition = f"{partition}_{slug}"
             filename = build_stamped_filename(

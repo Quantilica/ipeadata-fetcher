@@ -100,9 +100,27 @@ def test_path_for_entry_with_year_quarter_partition() -> None:
     test_date = dt.date(2024, 3, 15)
     path = repo.path_for_entry(entry, last_modified=test_date)
 
-    assert "2024-T01" in path.name
+    assert "2024-T1" in path.name
     assert "@20240315" in path.name
     assert path.name.endswith(".json")
+
+
+def test_path_for_entry_with_year_quarter_and_slug() -> None:
+    """Quarter partition omits leading zero and keeps slug suffix."""
+    repo = DataRepository("/tmp/test")
+    entry = {
+        "id": "SERIE_TEST",
+        "base_id": "SERIE_TEST",
+        "group": "macro",
+        "ext": "json",
+        "slug": "sul",
+        "year": 2024,
+        "quarter": 1,
+    }
+
+    path = repo.path_for_entry(entry, last_modified=dt.date(2024, 3, 15))
+
+    assert path.name == "SERIE_TEST_2024-T1_sul@20240315.json"
 
 
 def test_path_for_entry_with_slug_in_partition() -> None:
