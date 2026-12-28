@@ -314,7 +314,9 @@ def _brutos(input_path: Path) -> list[Path]:
     """Os JSON do bruto que podem ser dados.
 
     Os sidecars ``.manifest.json`` acompanham o bruto e não são dados, e o estado
-    interno do fetcher (``_seratualizacao.json``) tampouco.
+    interno do fetcher (``_seratualizacao.json``) tampouco. Pasta ou arquivo oculto
+    (nome com ponto, abaixo da entrada) também não: é onde o ``sync`` baixa antes de
+    guardar, e uma execução interrompida pode deixar cópias ali.
     """
     return [
         f
@@ -322,6 +324,7 @@ def _brutos(input_path: Path) -> list[Path]:
         if f.is_file()
         and not f.name.endswith(MANIFEST_SIDECAR_SUFFIX)
         and not f.name.startswith("_")
+        and not any(parte.startswith(".") for parte in f.relative_to(input_path).parts)
     ]
 
 

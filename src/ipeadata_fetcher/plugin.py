@@ -7,7 +7,11 @@ import datetime as dt
 import functools
 import glob
 import inspect
+import logging
 import os
+import shutil
+import tempfile
+import threading
 import typing
 from pathlib import Path
 from typing import Any
@@ -30,10 +34,19 @@ from .catalog import GROUP_ALIASES, GROUPS, is_ativa
 from .catalog import list_datasets as _catalog_list_datasets
 from .client import IpeadataClient
 from .constants import ODATA_HOST
+from .regeneracao import (
+    RASCUNHO_PREFIXO,
+    ConflitoDeVersaoError,
+    Reconciliacao,
+    limpar_rascunhos,
+    reconciliar,
+)
 from .storage import DataRepository
 
 # O SDK espera ``alias -> lista de grupos``; passar a string crua faria ``list("all")``
 # virar ['a', 'l', 'l'] ("Grupo desconhecido: 'a'").
+logger = logging.getLogger(__name__)
+
 ALIASES: dict[str, list[str]] = {
     alias: [canon] for alias, canon in GROUP_ALIASES.items()
 }
@@ -113,13 +126,86 @@ def inativa_ja_baixada(entry: dict[str, Any], output_dir: Path) -> bool:
     return code in _state_of(output_dir)
 
 
+RAZAO_REGERADO = "regerado-sem-mudanca"
+"""Motivo, no resumo do ``sync``, de uma série que chegou com o mesmo dado."""
+
+
 class IpeadataFetcherApp(FetcherApp):
-    """``FetcherApp`` do Ipeadata."""
+    """``FetcherApp`` do Ipeadata.
+
+    O que muda em relação ao SDK: o OData devolve as observações de uma série sem
+    ordem estável, então a mesma série baixada duas vezes chega com as linhas em
+    outra ordem e outro sha256, sem dado novo. ``download_entry`` baixa a série
+    numa pasta de trabalho, compara o conteúdo canônico
+    (:mod:`ipeadata_fetcher.regeneracao`) com o da versão guardada e só a coloca na
+    pasta de dados se o dado mudou; senão a cópia nova é descartada e a versão
+    guardada, que não é tocada, registra a conferência (``verified_at``).
+    """
 
     # O OData não manda ``Last-Modified`` nem ``ETag``. As séries levam a data do
     # catálogo (``source_modified``, procedência "catalogo"); o que não tem
     # data (dimensões, série sem ``SERATUALIZACAO``) registra "coleta".
     default_modified_source = "coleta"
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._reconciliacoes: dict[str, Reconciliacao] = {}
+        self._conflitos: dict[str, str] = {}
+        self._lock = threading.Lock()
+
+    def conflitos(self) -> dict[str, str]:
+        """As séries que falharam por conflito de versão desde o último ``limpar``."""
+        with self._lock:
+            return dict(self._conflitos)
+
+    def limpar_conflitos(self) -> None:
+        with self._lock:
+            self._conflitos.clear()
+
+    def download_entry(
+        self,
+        entry: dict[str, Any],
+        output_dir: Path,
+        *,
+        dry_run: bool = False,
+        progress: Any = None,
+        force: bool = False,
+    ) -> Path:
+        """Baixa a série e descarta a cópia que só reordenou as observações."""
+        if dry_run:
+            return super().download_entry(
+                entry, output_dir, dry_run=True, progress=progress, force=force
+            )
+        output_dir = Path(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        # O download devolve o caminho já resolvido; a pasta de trabalho tem de estar
+        # na mesma forma para o caminho relativo dentro dela valer no destino.
+        output_dir = output_dir.resolve()
+        rascunho = Path(tempfile.mkdtemp(prefix=RASCUNHO_PREFIXO, dir=output_dir))
+        try:
+            kwargs: dict[str, Any] = {"dry_run": False, "progress": progress}
+            if force:
+                kwargs["force"] = True
+            baixado = super().download_entry(entry, rascunho, **kwargs)
+            destino = output_dir / baixado.relative_to(rascunho)
+            feito = reconciliar(baixado, destino)
+        except ConflitoDeVersaoError as exc:
+            with self._lock:
+                self._conflitos[str(entry.get("id", "?"))] = str(exc)
+            raise
+        finally:
+            shutil.rmtree(rascunho, ignore_errors=True)
+        with self._lock:
+            self._reconciliacoes[str(feito.mantido)] = feito
+        return feito.mantido
+
+    def download_skip_reason(self, entry: dict[str, Any], path: Path) -> str | None:
+        """Série que só chegou em outra ordem não conta como baixada."""
+        with self._lock:
+            feito = self._reconciliacoes.pop(str(path), None)
+        if feito is not None and feito.skipped:
+            return RAZAO_REGERADO
+        return None
 
 
 fetcher = IpeadataFetcherApp(
@@ -204,7 +290,12 @@ def _download_datasets(
     *,
     force: bool = False,
 ) -> tuple[int, int, list[tuple[str, str]]]:
-    """``sync``: séries inativas já baixadas ficam de fora (``--force`` rebaixa)."""
+    """``sync``: séries inativas já baixadas ficam de fora (``--force`` rebaixa).
+
+    Antes de começar, apaga as pastas de trabalho que uma execução morta deixou.
+    """
+    limpar_rascunhos(Path(output_dir))
+    fetcher.limpar_conflitos()
     if not force:
         pendentes = [e for e in entries if not inativa_ja_baixada(e, output_dir)]
         puladas = len(entries) - len(pendentes)
@@ -214,7 +305,28 @@ def _download_datasets(
                 "(--force rebaixa).[/dim]"
             )
         entries = pendentes
-    return _sdk_download_datasets(entries, output_dir, workers, force=force)
+    resultado = _sdk_download_datasets(entries, output_dir, workers, force=force)
+    _relatar_conflitos(fetcher.conflitos())
+    return resultado
+
+
+def _relatar_conflitos(conflitos: dict[str, str]) -> None:
+    """Uma linha própria no resumo, e as séries no log, para os conflitos de versão."""
+    if not conflitos:
+        return
+    lista = ", ".join(sorted(conflitos))
+    get_console().print(
+        f"{len(conflitos)} série(s) com conflito de versão (arquivo local protegido, "
+        f"nada sobrescrito): {lista}",
+        markup=False,
+        highlight=False,
+        soft_wrap=True,
+    )
+    logger.warning(
+        "conflito de versão em %d série(s), nada foi sobrescrito: %s",
+        len(conflitos),
+        lista,
+    )
 
 
 fetcher.download_datasets = _download_datasets  # type: ignore[method-assign]

@@ -7,6 +7,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+### Corrigido
+
+- **Série baixada de novo em outra ordem deixa de virar versão nova.** O serviço OData devolve as observações de uma série sem ordem estável: duas coletas do mesmo dado, sem revisão nenhuma, chegavam com as mesmas linhas em ordem diferente e, portanto, com sha256 diferente, e cada uma era guardada como versão nova (centenas de versões repetidas). O `sync` agora baixa cada série numa pasta de trabalho (`.reverificacao-*`, dentro da pasta de dados e removida ao fim) e compara o conteúdo canônico com o da versão vigente (a de maior carimbo; ela existe pelo dado ou só pelo sidecar):
+  - o hash canônico não depende da ordem das observações; observações repetidas contam; nulos e números são comparados pelos dígitos e pelo expoente, sem passar por `float` (`1.5` e `1.50` diferem; `1.0` e `1.0E0`, e um caractere em escape Unicode ou literal, dão igual); o envelope `@odata.context` entra na comparação;
+  - mesmo dado: a cópia nova é descartada, a versão guardada fica intacta (nem reordenada nem reescrita), o sidecar dela ganha `verified_at` e a série aparece no resumo como `regerado-sem-mudanca`, sem contar como baixada;
+  - dado diferente (valor revisado, observação a mais ou a menos, campo do envelope): se o destino não existe, ou é a vigente e tem um sidecar legível que descreve o dado (ou só o sidecar), a versão nova ocupa o nome, como no download comum; guardar a versão anterior cabe a quem registra as versões fora deste pacote. Dado no destino **sem sidecar válido** (sem sidecar, sidecar ilegível, sidecar que declara outro `sha256`, ou dado que não se consegue ler) **nunca é substituído**, porque sem descrição confiável pode ser a única cópia daquele conteúdo: cópia nova com os mesmos bytes só entrega o sidecar dela (quando o do arquivo está ausente ou ilegível); com as mesmas observações é descartada, com um aviso no log; com conteúdo diferente a série falha com uma mensagem que diz a situação, o `sha256` do dado local e o declarado, e o que fazer, e as demais seguem. As séries com conflito aparecem numa linha própria do resumo e num aviso no log;
+  - se a fonte volta a servir um carimbo menor que o da vigente, a cópia nova é comparada com a vigente e, se o destino já existe, com ele: igual ao destino, é descartada; só o dado exato que o sidecar do destino, sem dado, descreve é gravado de volta; senão a série falha, sem sobrescrever nada;
+  - versão anterior ilegível ou em formato inesperado vale como diferente. Carimbo novo no catálogo com o mesmo dado: fica a anterior, e o `check` continua indicando download até o catálogo mudar de novo.
+- **Onde o dado é apagado depois do envio** e só o sidecar fica, a comparação é com o `content_sha256` do sidecar da vigente, gravado por esta regra e ligado ao `sha256` dele (`metadata.content_sha256_de`); sidecar sem hash ou sem a ligação (todos os anteriores a esta versão) não permite comparar, então a primeira cópia nova entra como versão nova, já com o hash, e a coleta seguinte compara. Toda regravação de sidecar preserva a data de modificação e o modo.
+- Uma execução interrompida à força pode deixar a pasta de trabalho: o `sync` remove, ao começar, as `.reverificacao-*` com mais de um dia, e o conversor do lake passa a ignorar qualquer pasta ou arquivo oculto do bruto (antes uma cópia deixada ali podia ser lida como vigente).
+- Custo da comparação: cerca de 2 s para um arquivo de 46 MB e 5 s para o maior (103 MB), com no máximo ~250 MB de memória; o `backfill` não muda.
+
 ## [0.10.0] - 2026-12-22
 
 ### Adicionado
