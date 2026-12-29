@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-29
+
 ### Corrigido
 
 - **Série baixada de novo em outra ordem deixa de virar versão nova.** O serviço OData devolve as observações de uma série sem ordem estável: duas coletas do mesmo dado, sem revisão nenhuma, chegavam com as mesmas linhas em ordem diferente e, portanto, com sha256 diferente, e cada uma era guardada como versão nova (centenas de versões repetidas). O `sync` agora baixa cada série numa pasta de trabalho (`.reverificacao-*`, dentro da pasta de dados e removida ao fim) e compara o conteúdo canônico com o da versão vigente (a de maior carimbo; ela existe pelo dado ou só pelo sidecar):
