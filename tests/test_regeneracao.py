@@ -19,9 +19,8 @@ import httpx2
 import pytest
 from quantilica.cli.sdk import FetcherApp
 from quantilica.core.http import HttpClient
-from quantilica.core.manifests import read_manifest_sidecar
+from quantilica.core.manifests import read_manifest_sidecar, read_sidecar_verified_at
 from quantilica.core.retry import RetryError
-from quantilica.core.sidecar import read_sidecar_verified_at
 
 from ipeadata_fetcher.catalog import _series_to_entries
 from ipeadata_fetcher.plugin import RAZAO_REGERADO, fetcher
