@@ -27,7 +27,6 @@ from collections.abc import Sequence
 from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from functools import cache
-from importlib import resources
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -44,6 +43,7 @@ try:
         output_id,
         sha256_file,
     )
+    from quantilica.analytics.lake_comum import load_packaged_contract, one_line
     from quantilica.analytics.lake_tipos import conform_polars
     from quantilica.analytics.schema import DataContract
     from quantilica.core.lake import (
@@ -87,8 +87,6 @@ CONTRACT_VERSION = 3
 CONVERTER_VERSION = "1"
 
 CONTRACTS_PACKAGE = "ipeadata_fetcher"
-CONTRACTS_DIR = "contratos"
-CONTRACT_SUFFIX = ".columns.toml"
 
 
 @cache
@@ -103,24 +101,11 @@ def contrato(dataset_id: str) -> DataContract:
         FileNotFoundError: O dataset não tem contrato empacotado.
         ContratoInvalido: O contrato quebra as regras de um contrato tipado.
     """
-    recurso = (
-        resources.files(CONTRACTS_PACKAGE)
-        / CONTRACTS_DIR
-        / f"{dataset_id}{CONTRACT_SUFFIX}"
-    )
-    if not recurso.is_file():
-        raise FileNotFoundError(
-            f"sem contrato de colunas empacotado para {dataset_id!r}"
-        )
-    return DataContract.from_toml(recurso.read_text(encoding="utf-8"))
+    return load_packaged_contract(CONTRACTS_PACKAGE, dataset_id)
 
 
-def _uma_linha(exc: BaseException, limite: int = 600) -> str:
-    """A mensagem de erro numa linha só, para que a coluna e os exemplos da falha de
-    conversão não se percam (o motor lista as colunas nas linhas depois da primeira)."""
-    partes = [linha.strip() for linha in str(exc).splitlines() if linha.strip()]
-    texto = " ".join(partes) if partes else repr(exc)
-    return texto if len(texto) <= limite else texto[: limite - 1] + "…"
+#: Corte, em caracteres, da mensagem de erro no relatório da conversão.
+ERROR_LIMIT = 600
 
 
 def _norm_col(col_name: str) -> str:
@@ -547,7 +532,7 @@ class IpeadataLakeConverter:
                 except Exception as exc:
                     res.errors.append(
                         f"Erro ao converter dimensão {dim_key} ({raw_file.name}): "
-                        f"{_uma_linha(exc)}"
+                        f"{one_line(exc, ERROR_LIMIT)}"
                     )
 
         # Valores: um Parquet por (dataset, base|nivel, periodicidade, ano), com todas
@@ -984,7 +969,7 @@ def _convert_valores(
             )
         except Exception as exc:
             res.errors.append(
-                f"Erro ao converter série {raw_file.name}: {_uma_linha(exc)}"
+                f"Erro ao converter série {raw_file.name}: {one_line(exc, ERROR_LIMIT)}"
             )
             falhas.add(key)
 
@@ -1067,7 +1052,7 @@ def _convert_valores(
                 for s in membros:
                     s.ok = False
                 res.errors.append(
-                    f"Erro ao converter grupo {group_key}: {_uma_linha(exc)}"
+                    f"Erro ao converter grupo {group_key}: {one_line(exc, ERROR_LIMIT)}"
                 )
     finally:
         try:

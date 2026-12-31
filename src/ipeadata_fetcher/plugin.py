@@ -20,6 +20,7 @@ import typer
 from quantilica.cli.sdk import CheckPlanItem, FetcherApp, make_resolve_groups
 from quantilica.cli.ui import get_console
 from quantilica.core.http import HostPolicy, HttpClient
+from quantilica.core.lazy_convert import lazy_lake_convert
 from quantilica.core.registry import FetcherInfo
 from quantilica.core.sync import FreshnessPolicy
 
@@ -332,22 +333,11 @@ def _relatar_conflitos(conflitos: dict[str, str]) -> None:
 fetcher.download_datasets = _download_datasets  # type: ignore[method-assign]
 
 
-def convert(
-    input_dir: Path,
-    lake_dir: Path,
-    *,
-    dataset: list[str] | None = None,
-    force: bool = False,
-) -> Any:
-    """Converte arquivos brutos de ipeadata para o lake Hive (Parquet)."""
-    try:
-        from ipeadata_fetcher import lake
-    except ImportError as exc:
-        raise ImportError(
-            "Conversão para o lake requer o extra 'analysis'. "
-            "Instale com: quantilica install ipeadata --extra analysis"
-        ) from exc
-    return lake.converter.convert(input_dir, lake_dir, datasets=dataset, force=force)
+convert = lazy_lake_convert(
+    "ipeadata_fetcher",
+    install_name="ipeadata",
+    doc="Converte arquivos brutos de ipeadata para o lake Hive (Parquet).",
+)
 
 
 def _add_somente_ativas(command_name: str) -> None:
