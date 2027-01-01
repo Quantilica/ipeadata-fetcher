@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Removido
+
+- Código interno sem chamador sai: o catálogo dos grupos “core”, que era montado ao importar e não era lido (`catalog._core_groups`, `_CORE_GROUPS` e `_build_entries_for_series`). Nada muda nos comandos, no catálogo nem no que chega ao lake.
+
 ## [0.10.3] - 2027-01-01
 
 ### Alterado

@@ -53,23 +53,6 @@ CORE_REGIONAL_SERIES = [
 ]
 
 
-def _build_entries_for_series(
-    group: str, series_list: list[tuple[str, str]]
-) -> list[DatasetEntry]:
-    return [
-        DatasetEntry(
-            id=code,
-            base_id=code,
-            name=name,
-            url=valores_serie_url(code),
-            ext="json",
-            group=group,
-            slug=code,
-        )
-        for code, name in series_list
-    ]
-
-
 # Carimbo fixo das 4 dimensões (``dimensoes/<id>@20261105.json``). Os endpoints
 # não têm data de versão (``HEAD`` 404, sem ``Last-Modified``) e o carimbo do dia
 # rebaixava as 4 todo dia. Com o caminho fixo, o arquivo é substituído no mesmo
@@ -117,29 +100,6 @@ def _build_dimensoes_entries() -> list[DatasetEntry]:
     ]
 
 
-def _core_groups() -> dict[str, dict[str, Any]]:
-    """Core groups (18 curated series) for quick daily sync."""
-    return {
-        "macro": GroupInfo(
-            name="Séries Macroeconômicas (core)",
-            entries=_build_entries_for_series("macro", CORE_MACRO_SERIES),
-        ).to_dict(),
-        "social": GroupInfo(
-            name="Séries Sociais e Demográficas (core)",
-            entries=_build_entries_for_series("social", CORE_SOCIAL_SERIES),
-        ).to_dict(),
-        "regional": GroupInfo(
-            name="Séries Regionais e Municipais (core)",
-            entries=_build_entries_for_series("regional", CORE_REGIONAL_SERIES),
-        ).to_dict(),
-        "dimensoes": GroupInfo(
-            name="Dimensões e Metadados do Ipeadata",
-            entries=_build_dimensoes_entries(),
-        ).to_dict(),
-    }
-
-
-_CORE_GROUPS = _core_groups()
 _ALL_SERIES_CACHE: list[dict[str, Any]] | None = None
 
 
