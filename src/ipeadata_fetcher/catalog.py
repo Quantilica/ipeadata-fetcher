@@ -234,8 +234,9 @@ def list_datasets(
 
     Groups:
       - all: todas as ~4000 séries do Ipeadata (padrão)
-      - macro, social, regional, dimensoes: core 18 séries (compatibilidade)
-      - macro_all, social_all, regional_all: todas as séries da base
+      - macro_all, social_all, regional_all: todas as séries da base (``macro``,
+        ``social`` e ``regional`` são apelidos delas)
+      - dimensoes: as 4 tabelas de dimensões e metadados
 
     Toda entrada de série traz ``ativa`` (``SERSTATUS == "A"``); com
     ``somente_ativas=True`` as inativas saem da lista (padrão: todas).
