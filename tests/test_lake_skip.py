@@ -34,6 +34,7 @@ from .lake_fixtures import (  # noqa: E402
     _write,
     build_raw,
 )
+from .lake_modulos import remendar  # noqa: E402
 
 N_SERIES = 9  # séries com valores nas fixtures
 VAZIA = "VAZIA@20261105.json"
@@ -96,7 +97,7 @@ def leituras(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         abertos.append(Path(file_path).name)
         return original(file_path)
 
-    monkeypatch.setattr(lake_mod, "_read_json_items", espia)
+    remendar(monkeypatch, "_read_json_items", espia)
     return abertos
 
 
@@ -140,7 +141,7 @@ def test_segunda_rodada_conta_igual_ao_caminho_completo(
     for alvo in (["valores"], ["valores_regional"], None):
         rapido = _resultado(converter.convert(raw, lake, datasets=alvo))
         with monkeypatch.context() as m:
-            m.setattr(lake_mod, "_pular_sem_ler_bruto", lambda *a, **k: None)
+            remendar(m, "_pular_sem_ler_bruto", lambda *a, **k: None)
             completo = _resultado(converter.convert(raw, lake, datasets=alvo))
         # o caminho completo conta a dimensão `series` como convertida; o resto bate
         if alvo is None:
@@ -404,8 +405,8 @@ def test_lake_gravado_sem_declaracao_reconverte_uma_vez_e_depois_pula(
 ) -> None:
     lake = tmp_path / "lake"
     with monkeypatch.context() as m:  # o lake como as versões anteriores o gravavam
-        m.setattr(
-            lake_mod,
+        remendar(
+            m,
             "GroupMember",
             lambda *a, **k: GroupMember(*a, **{**k, "origin_outputs": None}),
         )
@@ -492,7 +493,7 @@ def test_hash_que_falha_com_oserror_cai_no_caminho_completo(
 
         return sha
 
-    monkeypatch.setattr(lake_mod, "sha256_file", falha(lake_mod.sha256_file))
+    remendar(monkeypatch, "sha256_file", falha(lake_mod.sha256_file))
     monkeypatch.setattr(
         analytics_lake, "sha256_file", falha(analytics_lake.sha256_file)
     )

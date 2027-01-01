@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Alterado
+
+- `ipeadata_fetcher.lake` foi dividido por assunto nos módulos `lake_*`; os nomes continuam importáveis de `ipeadata_fetcher.lake`, o logger é o mesmo e o que chega ao lake não muda.
+
 ## [0.10.2] - 2027-01-01
 
 ### Alterado

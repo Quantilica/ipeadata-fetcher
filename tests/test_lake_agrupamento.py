@@ -42,6 +42,7 @@ from .lake_fixtures import (  # noqa: E402
     build_raw,
     snapshot,
 )
+from .lake_modulos import remendar  # noqa: E402
 
 N_SERIES = 9  # séries com valores nas fixtures (a vazia não conta)
 DIM = 1  # a dimensão `series` (metadados) sempre conta como convertida
@@ -91,7 +92,7 @@ def _legacy_valores(raw_files, writers, periodicidades, pastas_da_serie, res) ->
 
 def _legacy_convert(raw: Path, lake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with monkeypatch.context() as m:
-        m.setattr(lake_mod, "_convert_valores", _legacy_valores)
+        remendar(m, "_convert_valores", _legacy_valores)
         res = converter.convert(raw, lake)
     assert not res.errors
 

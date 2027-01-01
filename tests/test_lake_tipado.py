@@ -30,6 +30,8 @@ from ipeadata_fetcher.lake import (  # noqa: E402
     converter,
 )
 
+from .lake_modulos import remendar  # noqa: E402
+
 DATE = "date32[day]"
 TS = "timestamp[us, tz=UTC]"
 
@@ -569,11 +571,12 @@ def test_contrato_editado_reconverte_dimensao_e_valores(
         )
         for dataset in ("series", "valores")
     }
-    monkeypatch.setattr(
-        "ipeadata_fetcher.lake.contrato",
+    remendar(
+        monkeypatch,
+        "contrato",
         lambda dataset: editados.get(dataset, contrato.__wrapped__(dataset)),
     )
-    monkeypatch.setattr("ipeadata_fetcher.lake.CONTRACT_VERSION", CONTRACT_VERSION + 1)
+    remendar(monkeypatch, "CONTRACT_VERSION", CONTRACT_VERSION + 1)
 
     refeito = converter.convert(bruto, lake, datasets=["series", "valores"])
 
