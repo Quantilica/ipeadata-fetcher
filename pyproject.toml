@@ -113,7 +113,9 @@ max-statements = 80
 # ao dividir a função, tire a regra do arquivo (ou rode `python infra/ruff_teto.py --apply`
 # de novo). Arquivo novo não entra: se violar, divida a função.
 "src/ipeadata_fetcher/backfill.py" = ["C901", "PLR0913"]
-"src/ipeadata_fetcher/lake.py" = ["C901", "PLR0915", "PLR0912"]
+"src/ipeadata_fetcher/lake.py" = ["C901"]
+"src/ipeadata_fetcher/lake_pulo.py" = ["C901", "PLR0912"]
+"src/ipeadata_fetcher/lake_valores.py" = ["C901", "PLR0915", "PLR0912"]
 "src/ipeadata_fetcher/plugin.py" = ["C901", "PLR0913"]
 # <<< teto de complexidade
 

@@ -30,6 +30,7 @@ from .lake_fixtures import (  # noqa: E402
     _write,
     build_raw,
 )
+from .lake_modulos import remendar  # noqa: E402
 
 
 @pytest.fixture
@@ -140,8 +141,8 @@ def test_serie_grande_nao_e_aberta_para_ver_se_esta_vazia(
 ) -> None:
     grande = tmp_path / "GRANDE@20261105.json"
     grande.write_text(" " * (lake_mod._TAMANHO_DE_RESPOSTA_VAZIA + 1))
-    monkeypatch.setattr(
-        lake_mod,
+    remendar(
+        monkeypatch,
         "_read_json_items",
         lambda f: pytest.fail(f"abriu {f}"),
     )
